@@ -263,6 +263,27 @@ class HydroViewModel extends ChangeNotifier {
     return (ml / mlPerOz).round();
   }
 
+  // Shared intake validation (QA-01)
+  String? validateIntakeMl(int ml) {
+    if (ml < 10 || ml > 5000) {
+      return unit == WaterUnit.ml
+          ? 'Enter between 10 and 5,000 ml'
+          : 'Enter between 1 and 169 oz';
+    }
+    return null;
+  }
+
+  ({int? ml, String? error}) parseIntakeInput(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return (ml: null, error: 'Enter an amount');
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(t)) {
+      return (ml: null, error: 'Enter a valid number');
+    }
+    final ml = toMl(double.parse(t));
+    final error = validateIntakeMl(ml);
+    return (ml: error == null ? ml : null, error: error);
+  }
+
   // Actions
   void setTab(int index) {
     currentTabIndex = index;
@@ -292,8 +313,12 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addDrink(int ml, {DateTime? at}) {
-    if (ml <= 0) return;
+  String? addDrink(int ml, {DateTime? at}) {
+    final error = validateIntakeMl(ml);
+    if (error != null) {
+      showToast(error);
+      return error;
+    }
     final wasBelowGoal = todayTotalMl < effectiveGoalMl;
     final entry = DrinkEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -307,6 +332,7 @@ class HydroViewModel extends ChangeNotifier {
     }
     showToast('Added ${formatVolume(ml)}');
     notifyListeners();
+    return null;
   }
 
   void deleteDrinkWithUndo(DrinkEntry entry) {
@@ -329,8 +355,12 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateDrink(DrinkEntry entry, int newMl, DateTime newTimestamp) {
-    if (newMl <= 0) return;
+  String? updateDrink(DrinkEntry entry, int newMl, DateTime newTimestamp) {
+    final error = validateIntakeMl(newMl);
+    if (error != null) {
+      showToast(error);
+      return error;
+    }
     final wasBelowGoal = todayTotalMl < effectiveGoalMl;
     entry.ml = newMl;
     entry.timestamp = newTimestamp;
@@ -343,6 +373,7 @@ class HydroViewModel extends ChangeNotifier {
     }
     showToast('Updated entry to ${formatVolume(newMl)}');
     notifyListeners();
+    return null;
   }
 
   void unlockPlus() {

@@ -34,21 +34,12 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
   }
 
   void _submitCustom(HydroViewModel state) {
-    final raw = double.tryParse(_controller.text.trim());
-    if (raw == null || raw <= 0) {
-      setState(() => _error = 'Enter a valid amount');
+    final result = state.parseIntakeInput(_controller.text);
+    if (result.error != null) {
+      setState(() => _error = result.error);
       return;
     }
-    final ml = state.toMl(raw);
-    if (ml < 10 || ml > 5000) {
-      setState(
-        () => _error = state.unit == WaterUnit.ml
-            ? 'Enter between 10 and 5,000 ml'
-            : 'Enter between 1 and 169 oz',
-      );
-      return;
-    }
-    state.addDrink(ml);
+    state.addDrink(result.ml!);
     Navigator.pop(context);
   }
 
