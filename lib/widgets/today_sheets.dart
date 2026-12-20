@@ -134,25 +134,24 @@ class _EditDrinkSheetState extends State<_EditDrinkSheet> {
               Expanded(
                 child: FilledButton(
                   onPressed: () {
-                    final raw = double.tryParse(_amountCtrl.text.trim());
-                    if (raw == null || raw <= 0) {
-                      setState(() => _error = 'Enter a valid amount');
+                    final result = state.parseIntakeInput(_amountCtrl.text);
+                    if (result.error != null) {
+                      setState(() => _error = result.error);
                       return;
                     }
-                    final newMl = state.toMl(raw);
-                    if (newMl < 10 || newMl > 5000) {
-                      setState(() => _error = 'Out of valid range');
-                      return;
-                    }
-                    final now = widget.entry.timestamp;
+                    final base = widget.entry.timestamp;
                     final updatedDt = DateTime(
-                      now.year,
-                      now.month,
-                      now.day,
+                      base.year,
+                      base.month,
+                      base.day,
                       _selectedTime.hour,
                       _selectedTime.minute,
                     );
-                    state.updateDrink(widget.entry, newMl, updatedDt);
+                    if (updatedDt.isAfter(DateTime.now())) {
+                      setState(() => _error = 'Time cannot be in the future');
+                      return;
+                    }
+                    state.updateDrink(widget.entry, result.ml!, updatedDt);
                     Navigator.pop(context);
                   },
                   style: FilledButton.styleFrom(
