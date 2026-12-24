@@ -1,15 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../models/hydro_enums.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/add_water_sheet.dart';
+import '../widgets/daily_progress_hero.dart';
 import '../widgets/plus_modal.dart';
 import '../widgets/quick_add_pill.dart';
-import '../widgets/slim_bottle_widget.dart';
 import '../widgets/today_sheets.dart';
 
 class TodayTab extends StatefulWidget {
@@ -20,43 +16,6 @@ class TodayTab extends StatefulWidget {
 }
 
 class _TodayTabState extends State<TodayTab> {
-  Timer? _pourTimer;
-  int _pouringMl = 0;
-
-  void _startPouring(HydroViewModel vm) {
-    HapticFeedback.lightImpact();
-    _pourTimer?.cancel();
-    setState(() => _pouringMl = 25);
-    _pourTimer = Timer.periodic(const Duration(milliseconds: 110), (_) {
-      HapticFeedback.selectionClick();
-      setState(() {
-        _pouringMl = (_pouringMl + 25).clamp(25, 1000);
-      });
-    });
-  }
-
-  void _stopPouring(HydroViewModel vm) {
-    if (_pourTimer == null && _pouringMl == 0) return;
-    _pourTimer?.cancel();
-    _pourTimer = null;
-    final amount = _pouringMl;
-    setState(() => _pouringMl = 0);
-    if (amount > 0) {
-      HapticFeedback.mediumImpact();
-      vm.addDrink(amount);
-    }
-  }
-
-  String _formatCommas(int value) {
-    final s = value.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
-      buf.write(s[i]);
-    }
-    return buf.toString();
-  }
-
   String _formatHeaderDate(DateTime dt) {
     const weekdays = [
       'Monday',
@@ -92,45 +51,13 @@ class _TodayTabState extends State<TodayTab> {
   }
 
   @override
-  void dispose() {
-    _pourTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final vm = context.watch<HydroViewModel>();
     final primary = Theme.of(context).colorScheme.primary;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
-    final displayTotalMl = vm.todayTotalMl + _pouringMl;
     final goalMl = vm.effectiveGoalMl;
-    final remainingMl = (goalMl - displayTotalMl).clamp(0, 10000);
-    final fillRatio = goalMl == 0
-        ? 0.0
-        : (displayTotalMl / goalMl).clamp(0.0, 1.0);
-    final pct = (fillRatio * 100).round();
-
-    final String moodLabel;
-    final Color moodColor;
-    if (pct == 0) {
-      moodLabel = 'Thirsty';
-      moodColor = const Color(0xFFF59E0B);
-    } else if (pct < 50) {
-      moodLabel = 'Warming up';
-      moodColor = primary;
-    } else if (pct < 100) {
-      moodLabel = 'Okay';
-      moodColor = primary;
-    } else {
-      moodLabel = 'Hydrated!';
-      moodColor = const Color(0xFF10B981);
-    }
-
-    final displayNumberText = vm.unit == WaterUnit.ml
-        ? _formatCommas(displayTotalMl)
-        : vm.formatVolume(displayTotalMl, includeUnit: false);
-    final unitSuffix = vm.unit == WaterUnit.ml ? 'ml' : 'oz';
+    final remainingMl = vm.remainingTodayMl;
 
     return SafeArea(
       child: ListView(
@@ -192,110 +119,8 @@ class _TodayTabState extends State<TodayTab> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SlimBottleWidget(
-                fillRatio: fillRatio,
-                isPouring: _pouringMl > 0,
-                onPourStart: () => _startPouring(vm),
-                onPourEnd: () => _stopPouring(vm),
-              ),
-              const SizedBox(width: 22),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          displayNumberText,
-                          style: const TextStyle(
-                            fontSize: 42,
-                            fontWeight: FontWeight.w900,
-                            height: 1.05,
-                            letterSpacing: -1,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          unitSuffix,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: onSurface.withValues(alpha: 0.65),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    RichText(
-                      text: TextSpan(
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: onSurface.withValues(alpha: 0.65),
-                        ),
-                        children: [
-                          const TextSpan(text: 'of '),
-                          TextSpan(
-                            text: vm.formatVolume(goalMl),
-                            style: TextStyle(
-                              color: primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const TextSpan(text: ' goal'),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        TinyDropMoodIcon(color: moodColor, happy: pct >= 50),
-                        const SizedBox(width: 8),
-                        Text(
-                          moodLabel,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      remainingMl > 0
-                          ? '${vm.formatVolume(remainingMl)} to go'
-                          : 'Daily goal reached!',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: onSurface.withValues(alpha: 0.65),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _pouringMl > 0
-                          ? 'Pouring +${vm.formatVolume(_pouringMl)}...'
-                          : 'Press and hold the bottle to fill',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: _pouringMl > 0
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: _pouringMl > 0
-                            ? primary
-                            : onSurface.withValues(alpha: 0.5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 6),
+          const DailyProgressHero(),
           Row(
             children: [
               Expanded(
