@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../models/hydro_enums.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 
 /// Wireframe colours used only by the daily progress section.
@@ -76,6 +75,8 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
 
   void _celebrate(String total) {
     if (!mounted) return;
+    _celebrationTimer?.cancel();
+    _removeCelebration();
     final tokens = _Tokens.of(context);
     final textColor = Theme.of(context).colorScheme.onSurface;
     _celebration = OverlayEntry(
@@ -155,22 +156,26 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
     final vm = context.watch<HydroViewModel>();
     final tokens = _Tokens.of(context);
 
-    final totalMl = vm.todayTotalMl;
-    final goalMl = vm.effectiveGoalMl;
-    final shownMl = totalMl + _heldMl;
-    final loggedRatio = goalMl == 0 ? 0.0 : totalMl / goalMl;
-    final shownRatio = goalMl == 0 ? 0.0 : shownMl / goalMl;
+    final totalDisplayUnits = vm.todayTotalDisplayUnits;
+    final goalDisplayUnits = vm.effectiveGoalDisplayUnits;
+    final shownDisplayUnits = totalDisplayUnits + vm.fromMlForInput(_heldMl);
+    final loggedRatio = vm.displayCompletionRatio;
+    final shownRatio = goalDisplayUnits == 0
+        ? 0.0
+        : (shownDisplayUnits / goalDisplayUnits).clamp(0.0, 2.0);
     final mood = _moodIndex(loggedRatio);
     final holding = _heldMl > 0;
 
     // Show the "Goal reached!" card once, the first time today.
-    if (totalMl > 0 && totalMl >= goalMl && !vm.celebrationShownToday) {
+    if (totalDisplayUnits > 0 &&
+        totalDisplayUnits >= goalDisplayUnits &&
+        !vm.celebrationShownToday) {
       vm.markCelebrationShown();
-      final total = _format(vm, totalMl);
+      final total = vm.formatDisplayUnits(totalDisplayUnits);
       WidgetsBinding.instance.addPostFrameCallback((_) => _celebrate(total));
     }
 
-    String amount(int ml) => '${_format(vm, ml)} ${vm.unit.name}';
+    String amount(int units) => vm.formatDisplayUnits(units);
 
     final mutedStyle = TextStyle(
       fontSize: 13,
@@ -204,7 +209,7 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        _format(vm, shownMl),
+                        vm.formatDisplayNumber(shownDisplayUnits),
                         style: const TextStyle(
                           fontSize: 44,
                           fontWeight: FontWeight.w700,
@@ -233,7 +238,7 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
                     GestureDetector(
                       onTap: () => vm.setTab(3),
                       child: Text(
-                        amount(goalMl),
+                        amount(goalDisplayUnits),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -263,15 +268,17 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
                 const SizedBox(height: 4),
                 Text(
                   holding
-                      ? '+${amount(_heldMl)} while holding'
-                      : totalMl >= goalMl
+                      ? '+${amount(vm.fromMlForInput(_heldMl))} while holding'
+                      : totalDisplayUnits >= goalDisplayUnits
                       ? 'Goal reached · ${amount(0)} left'
-                      : '${amount(goalMl - totalMl)} to go',
+                      : '${amount(vm.remainingTodayDisplayUnits)} to go',
                   style: mutedStyle,
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  holding ? 'Release to log' : 'Press and hold the bottle to fill',
+                  holding
+                      ? 'Release to log'
+                      : 'Press and hold the bottle to fill',
                   style: mutedStyle,
                 ),
               ],
@@ -280,13 +287,6 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
         ],
       ),
     );
-  }
-
-  /// Number without unit, with thousands separators for ml.
-  String _format(HydroViewModel vm, int ml) {
-    final text = vm.formatVolume(ml, includeUnit: false);
-    if (vm.unit != WaterUnit.ml) return text;
-    return text.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
   }
 }
 

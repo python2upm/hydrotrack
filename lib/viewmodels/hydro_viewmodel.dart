@@ -198,6 +198,7 @@ class HydroViewModel extends ChangeNotifier {
     }
     final userId = user!.id!;
     displayName = user.displayName ?? displayName;
+    unit = WaterUnit.values.byName(user.unit);
 
     final goal = await _goals.getByUserId(userId);
     if (goal != null) baseGoalMl = goal.baseGoalMl;
@@ -209,7 +210,11 @@ class HydroViewModel extends ChangeNotifier {
     var total = 0;
     for (final log in logs) {
       final at = DateTime.parse(log.loggedAt);
-      final entry = DrinkEntry(id: 'db_${log.id}', ml: log.volumeMl, timestamp: at);
+      final entry = DrinkEntry(
+        id: 'db_${log.id}',
+        ml: log.volumeMl,
+        timestamp: at,
+      );
       _rowIds[entry.id] = log.id!;
       todayEntries.insert(0, entry); // newest first
       total += log.volumeMl;
@@ -315,6 +320,18 @@ class HydroViewModel extends ChangeNotifier {
 
   int get remainingTodayMl => (effectiveGoalMl - todayTotalMl).clamp(0, 10000);
 
+  int get todayTotalDisplayUnits =>
+      todayEntries.fold(0, (sum, e) => sum + fromMlForInput(e.ml));
+
+  int get effectiveGoalDisplayUnits => fromMlForInput(effectiveGoalMl);
+
+  int get remainingTodayDisplayUnits =>
+      (effectiveGoalDisplayUnits - todayTotalDisplayUnits).clamp(0, 10000);
+
+  double get displayCompletionRatio => effectiveGoalDisplayUnits == 0
+      ? 0
+      : (todayTotalDisplayUnits / effectiveGoalDisplayUnits).clamp(0.0, 2.0);
+
   double get completionRatio => effectiveGoalMl == 0
       ? 0
       : (todayTotalMl / effectiveGoalMl).clamp(0.0, 2.0);
@@ -339,6 +356,15 @@ class HydroViewModel extends ChangeNotifier {
       return includeUnit ? '$oz oz' : '$oz';
     }
   }
+
+  String formatDisplayNumber(int value) {
+    final text = value.toString();
+    if (unit != WaterUnit.ml) return text;
+    return text.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+  }
+
+  String formatDisplayUnits(int value) =>
+      '${formatDisplayNumber(value)} ${unit.name}';
 
   int toMl(double inputValue) {
     if (unit == WaterUnit.ml) return inputValue.round();
@@ -378,7 +404,26 @@ class HydroViewModel extends ChangeNotifier {
   }
 
   void setUnit(WaterUnit newUnit) {
+    if (unit == newUnit) return;
     unit = newUnit;
+    _save((userId) async {
+      final old = await _users.getUserById(userId);
+      if (old == null) return;
+      await _users.updateUser(
+        User(
+          id: userId,
+          username: old.username,
+          passwordHash: old.passwordHash,
+          salt: old.salt,
+          displayName: old.displayName,
+          unit: newUnit.name,
+          theme: old.theme,
+          tier: old.tier,
+          tierSig: old.tierSig,
+          createdAt: old.createdAt,
+        ),
+      );
+    });
     notifyListeners();
   }
 
@@ -434,6 +479,7 @@ class HydroViewModel extends ChangeNotifier {
     if (todayTotalMl < effectiveGoalMl) {
       todayGoalReachedAt = null;
     }
+    _resetCelebrationIfBelowGoal();
     showToast(
       'Removed ${formatVolume(entry.ml)}',
       onUndo: () {
@@ -470,6 +516,7 @@ class HydroViewModel extends ChangeNotifier {
     } else {
       todayGoalReachedAt = null;
     }
+    _resetCelebrationIfBelowGoal();
     showToast('Updated entry to ${formatVolume(newMl)}');
     notifyListeners();
     return null;
@@ -498,6 +545,12 @@ class HydroViewModel extends ChangeNotifier {
 
   void markCelebrationShown() {
     celebrationShownToday = true;
+  }
+
+  void _resetCelebrationIfBelowGoal() {
+    if (todayTotalDisplayUnits < effectiveGoalDisplayUnits) {
+      celebrationShownToday = false;
+    }
   }
 
   // --- Reminders Actions & Helpers ---
