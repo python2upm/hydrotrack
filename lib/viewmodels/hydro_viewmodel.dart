@@ -2,10 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/repositories/repositories.dart';
 import '../models/custom_reminder_time.dart';
 import '../models/day_history.dart';
 import '../models/drink_entry.dart';
 import '../models/hydro_enums.dart';
+import '../models/intake_log.dart';
+import '../models/user.dart';
 
 class InsightBucket {
   final String label;
@@ -133,6 +136,90 @@ class HydroViewModel extends ChangeNotifier {
   String? toastMessage;
   VoidCallback? toastUndoCallback;
   int toastRevision = 0;
+
+  // --- Database ---
+  final _users = UserRepository();
+  final _goals = GoalSettingsRepository();
+  final _logs = IntakeLogRepository();
+  int? _userId;
+  final Map<String, int> _rowIds = {}; // DrinkEntry.id -> intake_logs.id
+  Future<void> _pending = Future.value();
+
+  // Runs database writes one at a time, in the order they were made.
+  void _save(Future<void> Function(int userId) write) {
+    final userId = _userId;
+    if (userId == null) return;
+    _pending = _pending.then((_) => write(userId)).catchError((Object e) {
+      debugPrint('Database write failed: $e');
+      showToast('Could not save your change');
+    });
+  }
+
+  String _dateKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  IntakeLog _toLog(int userId, DrinkEntry e, {int? id}) => IntakeLog(
+    id: id,
+    userId: userId,
+    date: _dateKey(e.timestamp),
+    volumeMl: e.ml,
+    loggedAt: e.timestamp.toIso8601String(),
+    source: 'custom',
+  );
+
+  void _saveNewEntry(DrinkEntry e) => _save((userId) async {
+    _rowIds[e.id] = await _logs.insertLog(_toLog(userId, e));
+  });
+
+  Future<void> _loadFromDatabase() async {
+    await _pending;
+    _userId = null;
+    _rowIds.clear();
+    todayEntries.clear();
+    todayGoalReachedAt = null;
+    celebrationShownToday = false;
+    exerciseEnabled = false;
+    hotWeatherEnabled = false;
+
+    var user = await _users.getUserByUsername(username);
+    if (user == null) {
+      // Placeholder credentials until real authentication is built.
+      await _users.createUser(
+        User(
+          username: username,
+          passwordHash: 'not-set',
+          salt: 'not-set',
+          displayName: displayName,
+          createdAt: DateTime.now().toIso8601String(),
+        ),
+      );
+      user = await _users.getUserByUsername(username);
+    }
+    final userId = user!.id!;
+    displayName = user.displayName ?? displayName;
+
+    final goal = await _goals.getByUserId(userId);
+    if (goal != null) baseGoalMl = goal.baseGoalMl;
+
+    final logs = await _logs.getLogsByUserAndDate(
+      userId,
+      _dateKey(DateTime.now()),
+    );
+    var total = 0;
+    for (final log in logs) {
+      final at = DateTime.parse(log.loggedAt);
+      final entry = DrinkEntry(id: 'db_${log.id}', ml: log.volumeMl, timestamp: at);
+      _rowIds[entry.id] = log.id!;
+      todayEntries.insert(0, entry); // newest first
+      total += log.volumeMl;
+      if (total >= effectiveGoalMl) {
+        todayGoalReachedAt ??= TimeOfDay.fromDateTime(at);
+      }
+    }
+    celebrationShownToday = todayGoalReachedAt != null;
+    _userId = userId;
+  }
 
   // --- View-Specific Data Arrangement (MVVM Presentation Getters) ---
 
@@ -326,6 +413,7 @@ class HydroViewModel extends ChangeNotifier {
       timestamp: at ?? DateTime.now(),
     );
     todayEntries.insert(0, entry);
+    _saveNewEntry(entry);
 
     if (wasBelowGoal && todayTotalMl >= effectiveGoalMl) {
       todayGoalReachedAt ??= TimeOfDay.now();
@@ -339,6 +427,10 @@ class HydroViewModel extends ChangeNotifier {
     final index = todayEntries.indexOf(entry);
     if (index == -1) return;
     todayEntries.removeAt(index);
+    _save((_) async {
+      final rowId = _rowIds.remove(entry.id);
+      if (rowId != null) await _logs.deleteLog(rowId);
+    });
     if (todayTotalMl < effectiveGoalMl) {
       todayGoalReachedAt = null;
     }
@@ -346,6 +438,7 @@ class HydroViewModel extends ChangeNotifier {
       'Removed ${formatVolume(entry.ml)}',
       onUndo: () {
         todayEntries.insert(index.clamp(0, todayEntries.length), entry);
+        _saveNewEntry(entry);
         if (todayTotalMl >= effectiveGoalMl) {
           todayGoalReachedAt ??= TimeOfDay.now();
         }
@@ -364,6 +457,12 @@ class HydroViewModel extends ChangeNotifier {
     final wasBelowGoal = todayTotalMl < effectiveGoalMl;
     entry.ml = newMl;
     entry.timestamp = newTimestamp;
+    _save((userId) async {
+      final rowId = _rowIds[entry.id];
+      if (rowId != null) {
+        await _logs.updateLog(_toLog(userId, entry, id: rowId));
+      }
+    });
     todayEntries.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
     if (todayTotalMl >= effectiveGoalMl) {
@@ -554,6 +653,10 @@ class HydroViewModel extends ChangeNotifier {
   // --- You Tab, Goal & Auth Actions ---
   void setBaseGoalMl(int newGoalMl) {
     baseGoalMl = newGoalMl.clamp(500, 10000);
+    final goalToSave = baseGoalMl;
+    _save((userId) async {
+      await _goals.updateBaseGoal(userId, goalToSave);
+    });
     if (todayTotalMl < effectiveGoalMl) {
       todayGoalReachedAt = null;
     } else {
@@ -570,12 +673,35 @@ class HydroViewModel extends ChangeNotifier {
     final trimmedName = newDisplayName.trim();
     final trimmedUser = newUsername.trim().replaceAll('@', '');
     if (trimmedName.isNotEmpty) displayName = trimmedName;
-    if (trimmedUser.isNotEmpty) username = trimmedUser;
+    if (trimmedUser.isNotEmpty) username = trimmedUser.toLowerCase();
+    final name = displayName;
+    final handle = username;
+    _save((userId) async {
+      final old = await _users.getUserById(userId);
+      if (old == null) return;
+      await _users.updateUser(
+        User(
+          id: userId,
+          username: handle,
+          passwordHash: old.passwordHash,
+          salt: old.salt,
+          displayName: name,
+          unit: old.unit,
+          theme: old.theme,
+          tier: old.tier,
+          tierSig: old.tierSig,
+          createdAt: old.createdAt,
+        ),
+      );
+    });
     showToast('Profile updated');
     notifyListeners();
   }
 
-  void signIn({required String emailOrUsername, String? newDisplayName}) {
+  Future<void> signIn({
+    required String emailOrUsername,
+    String? newDisplayName,
+  }) async {
     final cleanHandle = emailOrUsername.trim().split('@').first;
     if (cleanHandle.isNotEmpty) {
       username = cleanHandle.toLowerCase();
@@ -585,9 +711,18 @@ class HydroViewModel extends ChangeNotifier {
         displayName = cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
       }
     }
+    var loaded = true;
+    try {
+      await _loadFromDatabase();
+    } catch (e) {
+      debugPrint('Database load failed: $e');
+      loaded = false;
+    }
     isAuthenticated = true;
     currentTabIndex = 0;
-    showToast('Welcome back, $displayName!');
+    showToast(
+      loaded ? 'Welcome back, $displayName!' : 'Could not load your saved data',
+    );
     notifyListeners();
   }
 
