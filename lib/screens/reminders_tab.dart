@@ -66,21 +66,15 @@ class RemindersTab extends StatelessWidget {
                       final granted = await NotificationService.instance
                           .requestAndroidPermission();
                       state.setNotificationPermission(granted);
-                      final remaining =
-                          (state.effectiveGoalMl - state.todayTotalMl).clamp(
-                            0,
-                            10000,
-                          );
-                      await NotificationService.instance
-                          .showHydrationNotification(
-                            title: 'Doing okay. Keep it flowing!',
-                            body:
-                                '${state.formatVolume(remaining)} to go today.',
-                            add250Label: '+${state.formatVolume(250)}',
-                            add500Label: '+${state.formatVolume(500)}',
-                            isCheckIn: false,
-                            vibrationOnly: state.vibrationOnly,
-                          );
+                      await NotificationService.instance.showHydrationNotification(
+                        title: 'Doing okay. Keep it flowing!',
+                        body:
+                            '${state.formatDisplayUnits(state.remainingTodayDisplayUnits)} to go today.',
+                        add250Label: '+${state.formatVolume(250)}',
+                        add500Label: '+${state.formatVolume(500)}',
+                        isCheckIn: false,
+                        vibrationOnly: state.vibrationOnly,
+                      );
                       state.showToast('Sent Android reminder notification');
                     },
                     style: FilledButton.styleFrom(
