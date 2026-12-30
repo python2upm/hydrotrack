@@ -27,9 +27,9 @@ class AppShell extends StatelessWidget {
 
     NotificationService.instance.onNotificationAction = (actionId) {
       if (actionId == 'add_250') {
-        state.addDrink(250);
+        state.addDrink(250, source: 'notification');
       } else if (actionId == 'add_500') {
-        state.addDrink(500);
+        state.addDrink(500, source: 'notification');
       } else if (actionId == 'custom_drink') {
         showAddWaterSheet(context);
       } else if (actionId == 'set_goal') {

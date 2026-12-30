@@ -69,7 +69,7 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
     setState(() => _heldMl = 0);
     if (amount >= _mlPerTick) {
       HapticFeedback.mediumImpact();
-      context.read<HydroViewModel>().addDrink(amount);
+      context.read<HydroViewModel>().addDrink(amount, source: 'hold');
     }
   }
 

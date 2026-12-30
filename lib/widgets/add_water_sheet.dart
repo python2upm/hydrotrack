@@ -71,7 +71,7 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
               return ActionChip(
                 label: Text('+${state.formatVolume(ml)}'),
                 onPressed: () {
-                  state.addDrink(ml);
+                  state.addDrink(ml, source: 'quick');
                   Navigator.pop(context);
                 },
               );
