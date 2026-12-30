@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,99 +10,139 @@ import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/wheel_time_picker.dart';
 
 class RemindersTab extends StatelessWidget {
-  const RemindersTab({super.key});
+  const RemindersTab({super.key, this.notificationService});
+
+  final NotificationService? notificationService;
+
+  NotificationService get _notifications =>
+      notificationService ?? NotificationService.instance;
+
+  Future<bool> _requestPermission(BuildContext context) async {
+    final state = context.read<HydroViewModel>();
+    try {
+      final granted = await _notifications.requestAndroidPermission();
+      if (!context.mounted) return false;
+      state.setNotificationPermission(granted);
+      if (!granted) state.showToast('Permission denied in system settings');
+      return granted;
+    } catch (e) {
+      debugPrint('Notification permission failed: $e');
+      if (context.mounted) {
+        state.showToast('Could not check notification permission.');
+      }
+      return false;
+    }
+  }
+
+  Future<void> _sendTest(BuildContext context, {required bool checkIn}) async {
+    if (!await _requestPermission(context) || !context.mounted) return;
+    final state = context.read<HydroViewModel>();
+    try {
+      await _notifications.showHydrationNotification(
+        title: checkIn ? 'Daily check-in' : 'Doing okay. Keep it flowing!',
+        body: checkIn
+            ? "Today's goal is ${state.formatVolume(state.effectiveGoalMl)}. Tap Set goal to change it."
+            : '${state.formatDisplayUnits(state.remainingTodayDisplayUnits)} to go today.',
+        add250Label: '+${state.formatVolume(250)}',
+        add500Label: '+${state.formatVolume(500)}',
+        isCheckIn: checkIn,
+        vibrationOnly: state.vibrationOnly,
+      );
+      if (context.mounted) {
+        state.showToast(
+          checkIn
+              ? 'Sent Android check-in notification'
+              : 'Sent Android reminder notification',
+        );
+      }
+    } catch (e) {
+      debugPrint('Test notification failed: $e');
+      if (context.mounted) state.showToast('Could not send test notification.');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<HydroViewModel>();
+    if (!state.remindersAvailable) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.notifications_off_outlined, size: 36),
+            const SizedBox(height: 12),
+            const Text('Could not load your reminders.'),
+            TextButton(
+              onPressed: state.retryLoadReminders,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+    final isAndroid =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     final primary = Theme.of(context).colorScheme.primary;
-    final summary = state.nextReminderSummary;
 
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
           // Header + Test Check-in & Test Alert Buttons
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Reminders',
                 style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
-              Row(
-                children: [
-                  OutlinedButton(
-                    onPressed: () async {
-                      final granted = await NotificationService.instance
-                          .requestAndroidPermission();
-                      state.setNotificationPermission(granted);
-                      await NotificationService.instance.showHydrationNotification(
-                        title: 'Daily check-in',
-                        body:
-                            'Today\'s goal is ${state.formatVolume(state.effectiveGoalMl)}. Tap Set goal to change it.',
-                        add250Label: '+${state.formatVolume(250)}',
-                        add500Label: '+${state.formatVolume(500)}',
-                        isCheckIn: true,
-                        vibrationOnly: state.vibrationOnly,
-                      );
-                      state.showToast('Sent Android check-in notification');
-                    },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
+              if (isAndroid)
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => _sendTest(context, checkIn: true),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                      child: const Text(
+                        'Test check-in',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
-                    child: const Text(
-                      'Test check-in',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  FilledButton.tonal(
-                    onPressed: () async {
-                      final granted = await NotificationService.instance
-                          .requestAndroidPermission();
-                      state.setNotificationPermission(granted);
-                      await NotificationService.instance.showHydrationNotification(
-                        title: 'Doing okay. Keep it flowing!',
-                        body:
-                            '${state.formatDisplayUnits(state.remainingTodayDisplayUnits)} to go today.',
-                        add250Label: '+${state.formatVolume(250)}',
-                        add500Label: '+${state.formatVolume(500)}',
-                        isCheckIn: false,
-                        vibrationOnly: state.vibrationOnly,
-                      );
-                      state.showToast('Sent Android reminder notification');
-                    },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                    FilledButton.tonal(
+                      onPressed: () => _sendTest(context, checkIn: false),
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                      child: const Text(
+                        'Test alert',
+                        style: TextStyle(fontSize: 12),
                       ),
                     ),
-                    child: const Text(
-                      'Test alert',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
             ],
           ),
 
           const SizedBox(height: 14),
 
           // Android Notification Permission Banner
-          if (!state.notificationPermissionGranted)
+          if (isAndroid && !state.notificationPermissionGranted)
             Container(
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(14),
@@ -129,14 +172,10 @@ class RemindersTab extends StatelessWidget {
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: () async {
-                      final ok = await NotificationService.instance
-                          .requestAndroidPermission();
-                      state.setNotificationPermission(ok);
-                      state.showToast(
-                        ok
-                            ? 'Notifications enabled'
-                            : 'Permission denied in system settings',
-                      );
+                      if (await _requestPermission(context) &&
+                          context.mounted) {
+                        state.showToast('Notifications enabled');
+                      }
                     },
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
@@ -186,15 +225,7 @@ class RemindersTab extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        summary.nextTime != null
-                            ? '${summary.nextTime!.format(context)} (${summary.statusLabel})'
-                            : summary.statusLabel,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                      const _NextReminderText(),
                     ],
                   ),
                 ),
@@ -253,18 +284,14 @@ class RemindersTab extends StatelessWidget {
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    spacing: 8,
                     children: [1, 2, 3, 4].map((hrs) {
                       final selected = state.intervalHours == hrs;
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(right: hrs == 4 ? 0 : 8),
-                          child: ChoiceChip(
-                            label: Center(child: Text('$hrs hr')),
-                            selected: selected,
-                            onSelected: (_) => state.setIntervalHours(hrs),
-                          ),
-                        ),
+                      return ChoiceChip(
+                        label: Text('$hrs hr'),
+                        selected: selected,
+                        onSelected: (_) => state.setIntervalHours(hrs),
                       );
                     }).toList(),
                   ),
@@ -281,8 +308,10 @@ class RemindersTab extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
                     children: [
                       const Text(
                         'Custom reminder times',
@@ -298,7 +327,7 @@ class RemindersTab extends StatelessWidget {
                             initialTime: const TimeOfDay(hour: 14, minute: 0),
                             title: 'New reminder',
                           );
-                          if (picked != null) {
+                          if (context.mounted && picked != null) {
                             state.addCustomReminder(picked);
                           }
                         },
@@ -308,41 +337,61 @@ class RemindersTab extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
+                  if (state.customTimes.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'No times yet. Add a time for a daily reminder.',
+                      ),
+                    ),
                   ...state.customTimes.map((item) {
                     return Padding(
+                      key: ValueKey(item.id),
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
                         children: [
-                          InkWell(
-                            onTap: () async {
-                              final updated = await showWheelTimePicker(
-                                context,
-                                initialTime: item.time,
-                                title: 'Edit reminder',
-                              );
-                              if (updated != null) {
-                                state.updateCustomReminderTime(
-                                  item.id,
-                                  updated,
-                                );
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(10),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
-                              ),
-                              child: Text(
-                                item.time.format(context),
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
+                          Expanded(
+                            child: TextButton.icon(
+                              style: TextButton.styleFrom(
+                                alignment: Alignment.centerLeft,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
                                 ),
+                              ),
+                              onPressed: () async {
+                                final updated = await showWheelTimePicker(
+                                  context,
+                                  initialTime: item.time,
+                                  title: 'Edit reminder',
+                                );
+                                if (context.mounted && updated != null) {
+                                  state.updateCustomReminderTime(
+                                    item.id,
+                                    updated,
+                                  );
+                                }
+                              },
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                semanticLabel: 'Edit reminder',
+                              ),
+                              label: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.time.format(context),
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (!state.isActiveTime(item.time))
+                                    const Text('Quiet hours'),
+                                ],
                               ),
                             ),
                           ),
-                          const Spacer(),
                           Switch(
                             value: item.enabled,
                             onChanged: (v) =>
@@ -392,7 +441,7 @@ class RemindersTab extends StatelessWidget {
                         initialTime: state.activeStart,
                         title: 'Active start',
                       );
-                      if (picked != null) {
+                      if (context.mounted && picked != null) {
                         state.setActiveHours(picked, state.activeEnd);
                       }
                     },
@@ -412,7 +461,7 @@ class RemindersTab extends StatelessWidget {
                         initialTime: state.activeEnd,
                         title: 'Quiet hours start',
                       );
-                      if (picked != null) {
+                      if (context.mounted && picked != null) {
                         state.setActiveHours(state.activeStart, picked);
                       }
                     },
@@ -430,11 +479,12 @@ class RemindersTab extends StatelessWidget {
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+          Material(
+            color: Theme.of(context).cardColor,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
+              side: BorderSide(color: Theme.of(context).dividerColor),
             ),
             child: Column(
               children: [
@@ -472,6 +522,52 @@ class RemindersTab extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NextReminderText extends StatefulWidget {
+  const _NextReminderText();
+
+  @override
+  State<_NextReminderText> createState() => _NextReminderTextState();
+}
+
+class _NextReminderTextState extends State<_NextReminderText> {
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // AppShell keeps inactive tabs mounted in an IndexedStack.
+    _timer?.cancel();
+    if (context.watch<HydroViewModel>().currentTabIndex == 2) {
+      _scheduleTick();
+    }
+  }
+
+  void _scheduleTick() {
+    final delay = Duration(seconds: 60 - DateTime.now().second);
+    _timer = Timer(delay, () {
+      setState(() {});
+      _scheduleTick();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = context.watch<HydroViewModel>().nextReminderSummary;
+    return Text(
+      summary.nextTime != null
+          ? '${summary.nextTime!.format(context)} (${summary.statusLabel})'
+          : summary.statusLabel,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
     );
   }
 }

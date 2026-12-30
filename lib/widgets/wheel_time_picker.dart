@@ -12,6 +12,7 @@ Future<TimeOfDay?> showWheelTimePicker(
 
   return showModalBottomSheet<TimeOfDay>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: Theme.of(context).cardColor,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -30,11 +31,14 @@ Future<TimeOfDay?> showWheelTimePicker(
                     onPressed: () => Navigator.pop(ctx),
                     child: const Text('Cancel'),
                   ),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   TextButton(

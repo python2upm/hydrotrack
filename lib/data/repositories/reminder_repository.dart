@@ -10,6 +10,9 @@ class ReminderRepository {
 
   final DatabaseHelper _databaseHelper;
 
+  static bool isDuplicateTime(Object error) =>
+      error is DatabaseException && error.isUniqueConstraintError();
+
   void _validate(Reminder reminder) {
     validateTime(reminder.time);
   }
@@ -33,7 +36,7 @@ class ReminderRepository {
     return rows.map(Reminder.fromMap).toList();
   }
 
-  Future<int> updateReminder(Reminder reminder) async {
+  Future<int> updateReminder(Reminder reminder, {Reminder? expected}) async {
     if (reminder.id == null) {
       throw ArgumentError.value(reminder.id, 'id', 'must not be null');
     }
@@ -41,11 +44,13 @@ class ReminderRepository {
     final Database db = await _databaseHelper.database;
     final Map<String, dynamic> values = reminder.toMap();
     values.remove('id');
+    values.remove('user_id');
+    final match = _match(reminder.id!, reminder.userId, expected);
     return db.update(
       'reminders',
       values,
-      where: 'id = ?',
-      whereArgs: [reminder.id],
+      where: match.where,
+      whereArgs: match.args,
     );
   }
 
@@ -59,8 +64,22 @@ class ReminderRepository {
     );
   }
 
-  Future<int> deleteReminder(int id) async {
+  Future<int> deleteReminder(int id, {int? userId, Reminder? expected}) async {
     final Database db = await _databaseHelper.database;
-    return db.delete('reminders', where: 'id = ?', whereArgs: [id]);
+    final match = _match(id, userId, expected);
+    return db.delete('reminders', where: match.where, whereArgs: match.args);
+  }
+
+  // A stale editor must not overwrite or delete a more recent time or toggle.
+  ({String where, List<Object?> args}) _match(
+    int id,
+    int? userId,
+    Reminder? expected,
+  ) {
+    final fields = {...?expected?.toMap(), 'id': id, 'user_id': ?userId};
+    return (
+      where: fields.keys.map((key) => '$key = ?').join(' AND '),
+      args: fields.values.toList(),
+    );
   }
 }
