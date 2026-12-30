@@ -420,110 +420,13 @@ class YouTab extends StatelessWidget {
   }
 
   void _showGoalEditorSheet(BuildContext context, HydroViewModel state) {
-    int draftMl = state.baseGoalMl;
-    const presetsMl = [1800, 2000, 2500, 3000, 3500];
-
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final isLow = draftMl < 1000;
-            final isHigh = draftMl > 4500;
-            final step = state.unit == WaterUnit.ml ? 100 : 148; // ~5 oz
-
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Set daily base goal',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Stepper Display
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton.filledTonal(
-                        onPressed: () => setModalState(
-                          () => draftMl = (draftMl - step).clamp(500, 8000),
-                        ),
-                        icon: const Icon(Icons.remove_rounded),
-                      ),
-                      const SizedBox(width: 20),
-                      Text(
-                        state.formatVolume(draftMl),
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(width: 20),
-                      IconButton.filledTonal(
-                        onPressed: () => setModalState(
-                          () => draftMl = (draftMl + step).clamp(500, 8000),
-                        ),
-                        icon: const Icon(Icons.add_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Quick Presets
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: presetsMl.map((ml) {
-                      return ChoiceChip(
-                        label: Text(state.formatVolume(ml)),
-                        selected: (draftMl - ml).abs() < 40,
-                        onSelected: (_) => setModalState(() => draftMl = ml),
-                      );
-                    }).toList(),
-                  ),
-
-                  if (isLow || isHigh) ...[
-                    const SizedBox(height: 14),
-                    SafetyNotice(isLow: isLow),
-                  ],
-
-                  const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: () {
-                      state.setBaseGoalMl(draftMl);
-                      Navigator.pop(ctx);
-                    },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      'Save Goal',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (_) => _GoalEditorSheet(viewModel: state),
     );
   }
 
@@ -598,6 +501,156 @@ class YouTab extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _GoalEditorSheet extends StatefulWidget {
+  const _GoalEditorSheet({required this.viewModel});
+
+  final HydroViewModel viewModel;
+
+  @override
+  State<_GoalEditorSheet> createState() => _GoalEditorSheetState();
+}
+
+class _GoalEditorSheetState extends State<_GoalEditorSheet> {
+  static const _presetsMl = [1800, 2000, 2500, 3000, 3500];
+  late final _controller = TextEditingController(
+    text: widget.viewModel.goalInputText(widget.viewModel.baseGoalMl),
+  );
+  bool _showErrors = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _setDraft(int ml) {
+    final value = ml.clamp(HydroViewModel.minGoalMl, HydroViewModel.maxGoalMl);
+    final text = widget.viewModel.goalInputText(value);
+    setState(() {
+      _controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    });
+  }
+
+  void _save() {
+    final state = widget.viewModel;
+    final ml = state.parseGoalInput(_controller.text).ml;
+    if (ml == null) {
+      setState(() => _showErrors = true);
+      return;
+    }
+    state.setBaseGoalMl(ml);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.viewModel;
+    final draft = state.parseGoalInput(_controller.text);
+    final ml = draft.ml;
+    final step = state.unit == WaterUnit.ml ? 100 : 148; // ~5 oz
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Set daily base goal',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Decrease goal',
+                  onPressed: ml == null || ml <= HydroViewModel.minGoalMl
+                      ? null
+                      : () => _setDraft(ml - step),
+                  icon: const Icon(Icons.remove_rounded),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    keyboardType: TextInputType.numberWithOptions(
+                      decimal: state.unit == WaterUnit.oz,
+                    ),
+                    textInputAction: TextInputAction.done,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Daily target',
+                      suffixText: state.unit.name,
+                      errorText: _showErrors ? draft.error : null,
+                      errorMaxLines: 3,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _save(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                IconButton.filledTonal(
+                  tooltip: 'Increase goal',
+                  onPressed: ml == null || ml >= HydroViewModel.maxGoalMl
+                      ? null
+                      : () => _setDraft(ml + step),
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final preset in _presetsMl)
+                  ChoiceChip(
+                    label: Text(
+                      '${state.goalInputText(preset)} ${state.unit.name}',
+                    ),
+                    selected: ml == preset,
+                    onSelected: (_) => _setDraft(preset),
+                  ),
+              ],
+            ),
+            if (ml != null && (ml < 1000 || ml > 4500)) ...[
+              const SizedBox(height: 14),
+              SafetyNotice(isLow: ml < 1000),
+            ],
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Text(
+                'Save Goal',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
