@@ -31,16 +31,34 @@ class ReminderSettingsRepository {
     return rows.isEmpty ? null : ReminderSettings.fromMap(rows.first);
   }
 
-  Future<int> updateReminderSettings(ReminderSettings settings) async {
+  Future<ReminderSettings> getOrCreateForUser(int userId) async {
+    final saved = await getByUserId(userId);
+    if (saved != null) return saved;
+
+    // Repair a missing trigger-created row without overwriting a concurrent save.
+    final db = await _databaseHelper.database;
+    await db.insert('reminder_settings', {
+      'user_id': userId,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+    return await getByUserId(userId) ??
+        (throw StateError('Missing reminder settings'));
+  }
+
+  Future<int> updateReminderSettings(
+    ReminderSettings settings, {
+    ReminderSettings? expected,
+  }) async {
     _validate(settings);
     final Database db = await _databaseHelper.database;
     final Map<String, dynamic> values = settings.toMap();
     values.remove('user_id');
+    // Match the version the editor saw in the same statement as the write.
+    final match = {...?expected?.toMap(), 'user_id': settings.userId};
     return db.update(
       'reminder_settings',
       values,
-      where: 'user_id = ?',
-      whereArgs: [settings.userId],
+      where: match.keys.map((key) => '$key = ?').join(' AND '),
+      whereArgs: match.values.toList(),
     );
   }
 }

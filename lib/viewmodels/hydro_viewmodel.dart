@@ -9,6 +9,7 @@ import '../models/drink_entry.dart';
 import '../models/hydro_enums.dart';
 import '../models/intake_log.dart';
 import '../models/user.dart';
+import 'reminder_schedule.dart';
 
 class InsightBucket {
   final String label;
@@ -118,19 +119,18 @@ class HydroViewModel extends ChangeNotifier {
 
   // Reminders
   bool notificationPermissionGranted = false;
-  ReminderMode reminderMode = ReminderMode.interval;
-  int intervalHours = 2;
-  final List<CustomReminderTime> customTimes = [
-    CustomReminderTime(id: 'r1', time: const TimeOfDay(hour: 9, minute: 0)),
-    CustomReminderTime(id: 'r2', time: const TimeOfDay(hour: 12, minute: 30)),
-    CustomReminderTime(id: 'r3', time: const TimeOfDay(hour: 16, minute: 0)),
-    CustomReminderTime(id: 'r4', time: const TimeOfDay(hour: 19, minute: 30)),
-  ];
-  TimeOfDay activeStart = const TimeOfDay(hour: 8, minute: 0);
-  TimeOfDay activeEnd = const TimeOfDay(hour: 22, minute: 0);
-  bool dailyCheckIn = true;
-  bool vibrationOnly = false;
-  bool pauseAtGoal = true;
+  ReminderSchedule? _schedule;
+  bool get remindersAvailable => _schedule != null;
+  ReminderMode get reminderMode => _schedule?.mode ?? ReminderMode.interval;
+  int get intervalHours => _schedule?.intervalHours ?? 2;
+  List<CustomReminderTime> get customTimes => _schedule?.times ?? const [];
+  TimeOfDay get activeStart =>
+      _schedule?.activeStart ?? const TimeOfDay(hour: 7, minute: 0);
+  TimeOfDay get activeEnd =>
+      _schedule?.activeEnd ?? const TimeOfDay(hour: 23, minute: 0);
+  bool get dailyCheckIn => _schedule?.dailyCheckIn ?? true;
+  bool get vibrationOnly => _schedule?.vibrationOnly ?? true;
+  bool get pauseAtGoal => _schedule?.pauseAtGoal ?? true;
 
   // Toast / Undo state
   String? toastMessage;
@@ -142,6 +142,8 @@ class HydroViewModel extends ChangeNotifier {
   final _goals = GoalSettingsRepository();
   final _logs = IntakeLogRepository();
   int? _userId;
+  Object? _signInAttempt;
+  final _pendingReminderDeletes = <int, Future<void>>{};
   final Map<String, int> _rowIds = {}; // DrinkEntry.id -> intake_logs.id
   Future<void> _pending = Future.value();
 
@@ -151,7 +153,7 @@ class HydroViewModel extends ChangeNotifier {
     if (userId == null) return;
     _pending = _pending.then((_) => write(userId)).catchError((Object e) {
       debugPrint('Database write failed: $e');
-      showToast('Could not save your change');
+      if (_userId == userId) showToast('Could not save your change');
     });
   }
 
@@ -172,9 +174,9 @@ class HydroViewModel extends ChangeNotifier {
     _rowIds[e.id] = await _logs.insertLog(_toLog(userId, e));
   });
 
-  Future<void> _loadFromDatabase() async {
+  Future<void> _loadFromDatabase(Object attempt) async {
     await _pending;
-    _userId = null;
+    if (_signInAttempt != attempt) return;
     _rowIds.clear();
     todayEntries.clear();
     todayGoalReachedAt = null;
@@ -183,9 +185,10 @@ class HydroViewModel extends ChangeNotifier {
     hotWeatherEnabled = false;
 
     var user = await _users.getUserByUsername(username);
+    if (_signInAttempt != attempt) return;
     if (user == null) {
       // Placeholder credentials until real authentication is built.
-      await _users.createUser(
+      final id = await _users.createUser(
         User(
           username: username,
           passwordHash: 'not-set',
@@ -194,19 +197,18 @@ class HydroViewModel extends ChangeNotifier {
           createdAt: DateTime.now().toIso8601String(),
         ),
       );
-      user = await _users.getUserByUsername(username);
+      user = await _users.getUserById(id);
     }
     final userId = user!.id!;
-    displayName = user.displayName ?? displayName;
-    unit = WaterUnit.values.byName(user.unit);
-
     final goal = await _goals.getByUserId(userId);
-    if (goal != null) baseGoalMl = goal.baseGoalMl;
-
     final logs = await _logs.getLogsByUserAndDate(
       userId,
       _dateKey(DateTime.now()),
     );
+    if (_signInAttempt != attempt) return;
+    displayName = user.displayName ?? displayName;
+    unit = WaterUnit.values.byName(user.unit);
+    if (goal != null) baseGoalMl = goal.baseGoalMl;
     var total = 0;
     for (final log in logs) {
       final at = DateTime.parse(log.loggedAt);
@@ -224,6 +226,8 @@ class HydroViewModel extends ChangeNotifier {
     }
     celebrationShownToday = todayGoalReachedAt != null;
     _userId = userId;
+    final schedule = await ReminderSchedule.load(userId);
+    if (_signInAttempt == attempt) _schedule = schedule;
   }
 
   // --- View-Specific Data Arrangement (MVVM Presentation Getters) ---
@@ -559,148 +563,175 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setReminderMode(ReminderMode mode) {
-    reminderMode = mode;
-    notifyListeners();
-  }
-
-  void setIntervalHours(int hours) {
-    intervalHours = hours.clamp(1, 6);
-    showToast('Reminder interval set to every ${intervalHours}h');
-    notifyListeners();
-  }
-
-  void toggleCustomReminder(String id, bool enabled) {
-    final idx = customTimes.indexWhere((r) => r.id == id);
-    if (idx != -1) {
-      customTimes[idx].enabled = enabled;
+  Future<void> retryLoadReminders() async {
+    final userId = _userId;
+    if (userId == null) {
+      showToast('Sign in again to load your reminders.');
+      return;
+    }
+    try {
+      final schedule = await ReminderSchedule.load(userId);
+      if (_userId != userId || remindersAvailable) return;
+      _schedule = schedule;
       notifyListeners();
+    } catch (e) {
+      debugPrint('Could not load reminders: $e');
+      if (_userId == userId) showToast('Could not load your reminders.');
     }
   }
 
-  void addCustomReminder(TimeOfDay time) {
-    customTimes.add(
-      CustomReminderTime(
-        id: 'r_${DateTime.now().microsecondsSinceEpoch}',
-        time: time,
-        enabled: true,
-      ),
-    );
-    customTimes.sort(
-      (a, b) =>
-          (a.time.hour * 60 + a.time.minute) -
-          (b.time.hour * 60 + b.time.minute),
-    );
-    showToast('Added reminder');
-    notifyListeners();
-  }
-
-  void updateCustomReminderTime(String id, TimeOfDay newTime) {
-    final idx = customTimes.indexWhere((r) => r.id == id);
-    if (idx != -1) {
-      customTimes[idx].time = newTime;
-      customTimes.sort(
-        (a, b) =>
-            (a.time.hour * 60 + a.time.minute) -
-            (b.time.hour * 60 + b.time.minute),
-      );
-      showToast('Updated reminder time');
-      notifyListeners();
+  // Queue against the captured schedule so a sign-out can detach it immediately
+  // while outstanding writes still finish before the next sign-in.
+  Future<void> _changeReminder(
+    Future<void> Function(ReminderSchedule) change, {
+    String? message,
+    VoidCallback? onUndo,
+  }) {
+    final schedule = _schedule;
+    if (schedule == null) {
+      showToast('Reminders are unavailable. Please sign in again.');
+      return Future.value();
     }
-  }
-
-  void deleteCustomReminderWithUndo(CustomReminderTime item) {
-    final idx = customTimes.indexOf(item);
-    if (idx == -1) return;
-    customTimes.removeAt(idx);
-    showToast(
-      'Removed reminder',
-      onUndo: () {
-        customTimes.insert(idx.clamp(0, customTimes.length), item);
+    return _pending = _pending.then((_) async {
+      try {
+        await change(schedule);
+      } on ReminderScheduleException catch (e) {
+        if (_schedule == schedule) showToast(e.message);
+        return;
+      } catch (e) {
+        debugPrint('Could not save reminder: $e');
+        if (_schedule == schedule) {
+          showToast('Could not save reminder. Try again.');
+        }
+        return;
+      }
+      if (_schedule != schedule) return;
+      if (message == null) {
         notifyListeners();
+      } else {
+        showToast(message, onUndo: onUndo);
+      }
+    });
+  }
+
+  Future<void> setReminderMode(ReminderMode mode) =>
+      _changeReminder((s) => s.updateSettings(mode: mode));
+
+  Future<void> setIntervalHours(int hours) => _changeReminder(
+    (s) => s.updateSettings(intervalHours: hours),
+    message: 'Reminder interval set to every ${hours}h',
+  );
+
+  Future<void> toggleCustomReminder(int id, bool enabled) =>
+      _changeReminder((s) => s.saveTime(id: id, enabled: enabled));
+
+  Future<void> addCustomReminder(TimeOfDay time) =>
+      _changeReminder((s) => s.saveTime(time: time), message: 'Added reminder');
+
+  Future<void> updateCustomReminderTime(int id, TimeOfDay newTime) =>
+      _changeReminder(
+        (s) => s.saveTime(id: id, time: newTime),
+        message: 'Updated reminder time',
+      );
+
+  Future<void> deleteCustomReminderWithUndo(CustomReminderTime item) {
+    // Multiple taps before SQLite responds should produce a single Undo.
+    return _pendingReminderDeletes.putIfAbsent(
+      item.id,
+      () => _deleteReminder(item.id).whenComplete(() {
+        _pendingReminderDeletes.remove(item.id);
+      }),
+    );
+  }
+
+  Future<void> _deleteReminder(int id) {
+    final schedule = _schedule;
+    // A queued edit or toggle may finish before the delete.
+    late CustomReminderTime removed;
+    return _changeReminder(
+      (s) async {
+        removed = await s.remove(id);
+      },
+      message: 'Removed reminder',
+      onUndo: () {
+        if (_schedule != schedule) return;
+        _changeReminder(
+          (s) => s.saveTime(time: removed.time, enabled: removed.enabled),
+          message: 'Restored reminder',
+        );
       },
     );
-    notifyListeners();
   }
 
-  void setActiveHours(TimeOfDay start, TimeOfDay end) {
-    activeStart = start;
-    activeEnd = end;
-    showToast('Active hours updated');
-    notifyListeners();
+  Future<void> setActiveHours(TimeOfDay start, TimeOfDay end) =>
+      _changeReminder(
+        (s) => s.updateSettings(start: start, end: end),
+        message: 'Active hours updated',
+      );
+
+  Future<void> setReminderSwitches({
+    bool? checkIn,
+    bool? vibeOnly,
+    bool? pauseGoal,
+  }) => _changeReminder(
+    (s) => s.updateSettings(
+      checkIn: checkIn,
+      vibeOnly: vibeOnly,
+      pauseGoal: pauseGoal,
+    ),
+  );
+
+  bool isActiveTime(TimeOfDay time) {
+    final start = activeStart;
+    final end = activeEnd;
+    final afterStart = time.compareTo(start) >= 0;
+    final beforeEnd = time.compareTo(end) < 0;
+    return start.compareTo(end) < 0
+        ? afterStart && beforeEnd
+        : afterStart || beforeEnd;
   }
 
-  void setReminderSwitches({bool? checkIn, bool? vibeOnly, bool? pauseGoal}) {
-    if (checkIn != null) dailyCheckIn = checkIn;
-    if (vibeOnly != null) vibrationOnly = vibeOnly;
-    if (pauseGoal != null) pauseAtGoal = pauseGoal;
-    notifyListeners();
-  }
+  ({TimeOfDay? nextTime, String statusLabel}) get nextReminderSummary =>
+      nextReminderAt(TimeOfDay.now());
 
-  ({TimeOfDay? nextTime, String statusLabel}) get nextReminderSummary {
-    if (pauseAtGoal && todayTotalMl >= effectiveGoalMl) {
+  ({TimeOfDay? nextTime, String statusLabel}) nextReminderAt(TimeOfDay now) {
+    if (pauseAtGoal && displayCompletionRatio >= 1) {
       return (nextTime: null, statusLabel: 'Paused · Daily goal reached');
     }
 
-    final now = TimeOfDay.now();
-    final nowMins = now.hour * 60 + now.minute;
-    final startMins = activeStart.hour * 60 + activeStart.minute;
-    final endMins = activeEnd.hour * 60 + activeEnd.minute;
-
-    int? nextMins;
-
+    const day = 24 * 60;
+    int minutes(TimeOfDay time) => time.hour * 60 + time.minute;
+    final nowMins = minutes(now);
+    int diff;
     if (reminderMode == ReminderMode.interval) {
+      // Anchor intervals to the start of the active window, even overnight.
+      final start = minutes(activeStart);
+      final elapsed = (nowMins - start) % day;
+      final duration = (minutes(activeEnd) - start) % day;
       final step = intervalHours * 60;
-      final candidate = nowMins + step;
-
-      if (endMins >= startMins) {
-        // Standard daytime active window (e.g. 08:00 – 22:00)
-        if (candidate < startMins) {
-          nextMins = startMins;
-        } else if (candidate <= endMins) {
-          nextMins = candidate;
-        } else {
-          // Past today's end window -> schedule at tomorrow's start
-          nextMins = startMins + 24 * 60;
-        }
-      } else {
-        // Overnight active window (e.g. 20:00 – 06:00)
-        final isInsideOvernight = nowMins >= startMins || nowMins <= endMins;
-        if (!isInsideOvernight && candidate < startMins) {
-          nextMins = startMins;
-        } else {
-          nextMins = candidate;
-        }
-      }
+      final next = (elapsed ~/ step + 1) * step;
+      diff = (next < duration ? next : day) - elapsed;
     } else {
-      final activeList = customTimes.where((c) => c.enabled).toList()
-        ..sort(
-          (a, b) =>
-              (a.time.hour * 60 + a.time.minute) -
-              (b.time.hour * 60 + b.time.minute),
-        );
-      if (activeList.isEmpty) {
+      final active = customTimes.where(
+        (c) => c.enabled && isActiveTime(c.time),
+      );
+      if (active.isEmpty) {
         return (nextTime: null, statusLabel: 'No active custom times');
       }
-      for (final item in activeList) {
-        final m = item.time.hour * 60 + item.time.minute;
-        if (m > nowMins) {
-          nextMins = m;
-          break;
-        }
-      }
-      nextMins ??=
-          (activeList.first.time.hour * 60 + activeList.first.time.minute) +
-          24 * 60;
+      diff = active
+          .map((item) {
+            final delta = minutes(item.time) - nowMins;
+            return delta > 0 ? delta : delta + day;
+          })
+          .reduce(math.min);
     }
 
-    final diff = nextMins - nowMins;
     final hrs = diff ~/ 60;
     final mins = diff % 60;
-    final normMins = nextMins % (24 * 60);
-    final nextTod = TimeOfDay(hour: normMins ~/ 60, minute: normMins % 60);
+    final next = (nowMins + diff) % day;
+    final nextTime = TimeOfDay(hour: next ~/ 60, minute: next % 60);
     final inText = hrs > 0 ? 'in ${hrs}h ${mins}m' : 'in ${mins}m';
-    return (nextTime: nextTod, statusLabel: inText);
+    return (nextTime: nextTime, statusLabel: inText);
   }
 
   // --- You Tab, Goal & Auth Actions ---
@@ -751,37 +782,56 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  static String accountHandle(String input) => input.split('@').first.trim();
+
   Future<void> signIn({
     required String emailOrUsername,
     String? newDisplayName,
   }) async {
-    final cleanHandle = emailOrUsername.trim().split('@').first;
-    if (cleanHandle.isNotEmpty) {
-      username = cleanHandle.toLowerCase();
-      if (newDisplayName != null && newDisplayName.trim().isNotEmpty) {
-        displayName = newDisplayName.trim();
-      } else {
-        displayName = cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
-      }
+    final cleanHandle = accountHandle(emailOrUsername);
+    if (cleanHandle.isEmpty || _signInAttempt != null) return;
+    final attempt = Object();
+    _signInAttempt = attempt;
+    _userId = null;
+    _schedule = null;
+    username = cleanHandle.toLowerCase();
+    if (newDisplayName != null && newDisplayName.trim().isNotEmpty) {
+      displayName = newDisplayName.trim();
+    } else {
+      displayName = cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
     }
     var loaded = true;
     try {
-      await _loadFromDatabase();
+      await _loadFromDatabase(attempt);
     } catch (e) {
       debugPrint('Database load failed: $e');
       loaded = false;
     }
+    if (_signInAttempt != attempt) return;
+    _signInAttempt = null;
     isAuthenticated = true;
     currentTabIndex = 0;
     showToast(
       loaded ? 'Welcome back, $displayName!' : 'Could not load your saved data',
     );
-    notifyListeners();
+  }
+
+  void _detachUser() {
+    _signInAttempt = null;
+    isAuthenticated = false;
+    _userId = null;
+    _schedule = null;
   }
 
   void signOut() {
-    isAuthenticated = false;
-    notifyListeners();
+    _detachUser();
+    clearToast();
+  }
+
+  @override
+  void dispose() {
+    _detachUser();
+    super.dispose();
   }
 
   int get totalLifetimeDaysMet {

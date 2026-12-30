@@ -117,7 +117,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
+                      validator: (v) =>
+                          HydroViewModel.accountHandle(v ?? '').isEmpty
                           ? 'Enter your email or username'
                           : null,
                     ),
