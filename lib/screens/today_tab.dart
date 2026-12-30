@@ -126,21 +126,21 @@ class _TodayTabState extends State<TodayTab> {
               Expanded(
                 child: QuickAddPill(
                   label: '+${vm.formatVolume(100)}',
-                  onTap: () => vm.addDrink(100),
+                  onTap: () => vm.addDrink(100, source: 'quick'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: QuickAddPill(
                   label: '+${vm.formatVolume(250)}',
-                  onTap: () => vm.addDrink(250),
+                  onTap: () => vm.addDrink(250, source: 'quick'),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: QuickAddPill(
                   label: '+${vm.formatVolume(500)}',
-                  onTap: () => vm.addDrink(500),
+                  onTap: () => vm.addDrink(500, source: 'quick'),
                 ),
               ),
               const SizedBox(width: 8),

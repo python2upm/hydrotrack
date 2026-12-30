@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import '../models/hydro_enums.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 
-Future<void> showAddWaterSheet(BuildContext context) {
+/// [source] overrides how entries from this sheet are recorded.
+Future<void> showAddWaterSheet(BuildContext context, {String? source}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -12,12 +13,14 @@ Future<void> showAddWaterSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => const _AddWaterSheetContent(),
+    builder: (_) => _AddWaterSheetContent(source: source),
   );
 }
 
 class _AddWaterSheetContent extends StatefulWidget {
-  const _AddWaterSheetContent();
+  const _AddWaterSheetContent({this.source});
+
+  final String? source;
 
   @override
   State<_AddWaterSheetContent> createState() => _AddWaterSheetContentState();
@@ -39,7 +42,7 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
       setState(() => _error = result.error);
       return;
     }
-    state.addDrink(result.ml!);
+    state.addDrink(result.ml!, source: widget.source ?? 'custom');
     Navigator.pop(context);
   }
 
@@ -71,7 +74,7 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
               return ActionChip(
                 label: Text('+${state.formatVolume(ml)}'),
                 onPressed: () {
-                  state.addDrink(ml);
+                  state.addDrink(ml, source: widget.source ?? 'quick');
                   Navigator.pop(context);
                 },
               );

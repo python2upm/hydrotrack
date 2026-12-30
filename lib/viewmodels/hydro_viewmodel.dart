@@ -167,7 +167,7 @@ class HydroViewModel extends ChangeNotifier {
     date: _dateKey(e.timestamp),
     volumeMl: e.ml,
     loggedAt: e.timestamp.toIso8601String(),
-    source: 'custom',
+    source: e.source,
   );
 
   void _saveNewEntry(DrinkEntry e) => _save((userId) async {
@@ -216,6 +216,7 @@ class HydroViewModel extends ChangeNotifier {
         id: 'db_${log.id}',
         ml: log.volumeMl,
         timestamp: at,
+        source: log.source,
       );
       _rowIds[entry.id] = log.id!;
       todayEntries.insert(0, entry); // newest first
@@ -449,7 +450,7 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  String? addDrink(int ml, {DateTime? at}) {
+  String? addDrink(int ml, {DateTime? at, String source = 'custom'}) {
     final error = validateIntakeMl(ml);
     if (error != null) {
       showToast(error);
@@ -460,6 +461,7 @@ class HydroViewModel extends ChangeNotifier {
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       ml: ml,
       timestamp: at ?? DateTime.now(),
+      source: source,
     );
     todayEntries.insert(0, entry);
     _saveNewEntry(entry);
