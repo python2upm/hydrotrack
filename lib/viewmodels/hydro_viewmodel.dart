@@ -31,6 +31,8 @@ class InsightBucket {
 
 class HydroViewModel extends ChangeNotifier {
   static const double mlPerOz = 29.5735;
+  static const int minGoalMl = 500;
+  static const int maxGoalMl = 10000;
 
   // Navigation
   int currentTabIndex = 0; // 0: Today, 1: Insights, 2: Reminders, 3: You
@@ -379,6 +381,36 @@ class HydroViewModel extends ChangeNotifier {
   int fromMlForInput(int ml) {
     if (unit == WaterUnit.ml) return ml;
     return (ml / mlPerOz).round();
+  }
+
+  // Two decimal places in oz preserve the stored whole ml when saved unchanged.
+  String goalInputText(int ml) =>
+      unit == WaterUnit.ml ? ml.toString() : (ml / mlPerOz).toStringAsFixed(2);
+
+  ({int? ml, String? error}) parseGoalInput(String text) {
+    final value = text.trim();
+    if (value.isEmpty) return (ml: null, error: 'Enter a daily goal.');
+    final inMl = unit == WaterUnit.ml;
+    final pattern = inMl ? RegExp(r'^\d+$') : RegExp(r'^\d+(\.\d{1,2})?$');
+    if (!pattern.hasMatch(value)) {
+      return (
+        ml: null,
+        error: inMl
+            ? 'Enter a whole number in ml.'
+            : 'Enter ounces with up to 2 decimal places.',
+      );
+    }
+    final amount = double.tryParse(value);
+    final ml = amount == null ? null : amount * (inMl ? 1 : mlPerOz);
+    if (ml == null || !ml.isFinite || ml < minGoalMl || ml > maxGoalMl) {
+      return (
+        ml: null,
+        error: inMl
+            ? 'Enter 500 to 10,000 ml.'
+            : 'Enter ${goalInputText(minGoalMl)} to ${goalInputText(maxGoalMl)} oz.',
+      );
+    }
+    return (ml: ml.round(), error: null);
   }
 
   // Shared intake validation (QA-01)
@@ -738,7 +770,7 @@ class HydroViewModel extends ChangeNotifier {
 
   // --- You Tab, Goal & Auth Actions ---
   void setBaseGoalMl(int newGoalMl) {
-    baseGoalMl = newGoalMl.clamp(500, 10000);
+    baseGoalMl = newGoalMl.clamp(minGoalMl, maxGoalMl);
     final goalToSave = baseGoalMl;
     _save((userId) async {
       await _goals.updateBaseGoal(userId, goalToSave);
