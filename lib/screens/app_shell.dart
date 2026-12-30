@@ -31,7 +31,7 @@ class AppShell extends StatelessWidget {
       } else if (actionId == 'add_500') {
         state.addDrink(500, source: 'notification');
       } else if (actionId == 'custom_drink') {
-        showAddWaterSheet(context);
+        showAddWaterSheet(context, source: 'notification');
       } else if (actionId == 'set_goal') {
         state.setTab(3);
       }
