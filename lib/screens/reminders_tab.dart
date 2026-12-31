@@ -9,6 +9,36 @@ import '../widgets/wheel_time_picker.dart';
 class RemindersTab extends StatelessWidget {
   const RemindersTab({super.key});
 
+  Future<void> _sendCheckIn(BuildContext context) async {
+    final state = context.read<HydroViewModel>();
+    final notifications = NotificationService.instance;
+    try {
+      final granted = await notifications.requestAndroidPermission();
+      if (!context.mounted) return;
+      state.setNotificationPermission(granted);
+      if (!granted) {
+        state.showToast('Enable Android notifications to receive a check-in.');
+        return;
+      }
+      await notifications.showHydrationNotification(
+        title: 'Daily check-in',
+        body:
+            "Today's goal is ${state.formatGoal(state.effectiveGoalMl)}. Reply with a new goal in ${state.unit.name}.",
+        add250Label: '+${state.formatVolume(250)}',
+        add500Label: '+${state.formatVolume(500)}',
+        isCheckIn: true,
+        vibrationOnly: state.vibrationOnly,
+      );
+      if (context.mounted) {
+        state.showToast('Sent Android check-in notification');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        state.showToast('Could not send check-in. Try again.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<HydroViewModel>();
@@ -20,32 +50,20 @@ class RemindersTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
           // Header + Test Check-in & Test Alert Buttons
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Reminders',
                 style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
-              Row(
+              Wrap(
+                spacing: 6,
                 children: [
                   OutlinedButton(
-                    onPressed: () async {
-                      final granted = await NotificationService.instance
-                          .requestAndroidPermission();
-                      state.setNotificationPermission(granted);
-                      await NotificationService.instance.showHydrationNotification(
-                        title: 'Daily check-in',
-                        body:
-                            'Today\'s goal is ${state.formatVolume(state.effectiveGoalMl)}. Tap Set goal to change it.',
-                        add250Label: '+${state.formatVolume(250)}',
-                        add500Label: '+${state.formatVolume(500)}',
-                        isCheckIn: true,
-                        vibrationOnly: state.vibrationOnly,
-                      );
-                      state.showToast('Sent Android check-in notification');
-                    },
+                    onPressed: () => _sendCheckIn(context),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -60,7 +78,6 @@ class RemindersTab extends StatelessWidget {
                       style: TextStyle(fontSize: 12),
                     ),
                   ),
-                  const SizedBox(width: 6),
                   FilledButton.tonal(
                     onPressed: () async {
                       final granted = await NotificationService.instance

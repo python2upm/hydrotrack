@@ -37,10 +37,11 @@ void main() {
     expect(viewModel.formatVolume(500), '17 oz');
   });
 
-  test('oz progress sums the same rounded values shown in the log', () {
+  test('oz progress sums the same rounded values shown in the log', () async {
     final viewModel = HydroViewModel();
+    await viewModel.signIn(emailOrUsername: 'oz-progress');
     viewModel.setUnit(WaterUnit.oz);
-    viewModel.setBaseGoalMl(2000);
+    expect(await viewModel.setBaseGoalMl(2000), isNull);
     viewModel.todayEntries.addAll([
       DrinkEntry(id: 'first', ml: 252, timestamp: DateTime(2026, 12, 29)),
       DrinkEntry(id: 'second', ml: 637, timestamp: DateTime(2026, 12, 29)),
@@ -62,8 +63,9 @@ void main() {
     );
     final viewModel = HydroViewModel()
       ..setUnit(WaterUnit.oz)
-      ..setBaseGoalMl(2000)
       ..todayEntries.add(entry);
+
+    expect(viewModel.baseGoalMl, 2000);
 
     expect(viewModel.todayTotalMl, lessThan(viewModel.effectiveGoalMl));
     expect(viewModel.displayCompletionRatio, 1);

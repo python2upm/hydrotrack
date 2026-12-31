@@ -36,6 +36,8 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<HydroViewModel>();
+    final loading = state.isSigningIn;
     final primary = Theme.of(context).colorScheme.primary;
     final onSurface = Theme.of(context).colorScheme.onSurface;
 
@@ -92,6 +94,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     if (_isSignUp) ...[
                       TextFormField(
                         controller: _nameCtrl,
+                        enabled: !loading,
                         textCapitalization: TextCapitalization.words,
                         decoration: InputDecoration(
                           labelText: 'Display name',
@@ -109,6 +112,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
                     TextFormField(
                       controller: _emailCtrl,
+                      enabled: !loading,
                       keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(
                         labelText: 'Email or username',
@@ -117,7 +121,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      validator: (v) => (v == null || v.trim().isEmpty)
+                      validator: (v) =>
+                          HydroViewModel.accountHandle(v ?? '').isEmpty
                           ? 'Enter your email or username'
                           : null,
                     ),
@@ -125,6 +130,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
                     TextFormField(
                       controller: _passwordCtrl,
+                      enabled: !loading,
                       obscureText: _obscurePassword,
                       decoration: InputDecoration(
                         labelText: 'Password',
@@ -149,8 +155,18 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 22),
 
+                    if (state.signInError case final error?) ...[
+                      Text(
+                        error,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     FilledButton(
-                      onPressed: _submit,
+                      onPressed: loading ? null : _submit,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
@@ -158,7 +174,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       child: Text(
-                        _isSignUp ? 'Create Account' : 'Sign In',
+                        loading
+                            ? 'Loading saved data…'
+                            : _isSignUp
+                            ? 'Create Account'
+                            : 'Sign In',
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -168,7 +188,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 14),
 
                     TextButton(
-                      onPressed: () => setState(() => _isSignUp = !_isSignUp),
+                      onPressed: loading
+                          ? null
+                          : () => setState(() => _isSignUp = !_isSignUp),
                       child: Text(
                         _isSignUp
                             ? 'Already have an account? Sign In'

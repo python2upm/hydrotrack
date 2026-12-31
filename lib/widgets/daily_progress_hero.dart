@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../viewmodels/hydro_viewmodel.dart';
+import 'goal_editor_sheet.dart';
 
 /// Wireframe colours used only by the daily progress section.
 class _Tokens {
@@ -230,26 +231,16 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Text('of ', style: mutedStyle),
-                    // The goal editor lives on the You tab.
-                    GestureDetector(
-                      onTap: () => vm.setTab(3),
-                      child: Text(
-                        amount(goalDisplayUnits),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: tokens.accent,
-                        ),
-                      ),
-                    ),
-                    Text(' goal', style: mutedStyle),
-                  ],
+                TextButton.icon(
+                  onPressed: () => showGoalEditorSheet(context),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    foregroundColor: tokens.accent,
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: Text('Set Goal · ${amount(goalDisplayUnits)}'),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 4),
                 Row(
                   children: [
                     _Mascot(mood: mood, size: 30, color: tokens.accent),

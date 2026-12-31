@@ -6,6 +6,7 @@ import '../data/repositories/repositories.dart';
 import '../models/custom_reminder_time.dart';
 import '../models/day_history.dart';
 import '../models/drink_entry.dart';
+import '../models/goal_settings.dart';
 import '../models/hydro_enums.dart';
 import '../models/intake_log.dart';
 import '../models/user.dart';
@@ -29,15 +30,18 @@ class InsightBucket {
 }
 
 class HydroViewModel extends ChangeNotifier {
-  static const double mlPerOz = 29.5735;
-  static const int minGoalMl = 500;
-  static const int maxGoalMl = 10000;
+  static const double mlPerOz = GoalSettings.mlPerOz;
+  static const int minGoalMl = GoalSettings.minMl;
+  static const int maxGoalMl = GoalSettings.maxMl;
 
   // Navigation
   int currentTabIndex = 0; // 0: Today, 1: Insights, 2: Reminders, 3: You
 
   // Auth & Profile
   bool isAuthenticated = false;
+  bool isSigningIn = false;
+  String? signInError;
+  int _session = 0;
   String displayName = 'Shawn';
   String username = 'shawnhee';
 
@@ -46,7 +50,8 @@ class HydroViewModel extends ChangeNotifier {
   AppThemeSetting themeSetting = AppThemeSetting.auto;
 
   // Goals & Smart Goal (HydroTrack+)
-  int baseGoalMl = 2500;
+  int _baseGoalMl = GoalSettings.defaultMl;
+  int get baseGoalMl => _baseGoalMl;
   bool isPlusUnlocked = false;
   bool exerciseEnabled = false;
   int exerciseMinutes = 30;
@@ -62,7 +67,8 @@ class HydroViewModel extends ChangeNotifier {
   // History
   final List<DayHistory> history = [];
 
-  HydroViewModel() {
+  HydroViewModel({GoalSettingsRepository? goals})
+    : _goals = goals ?? GoalSettingsRepository() {
     _seedInitialHistory();
   }
 
@@ -141,20 +147,31 @@ class HydroViewModel extends ChangeNotifier {
 
   // --- Database ---
   final _users = UserRepository();
-  final _goals = GoalSettingsRepository();
+  final GoalSettingsRepository _goals;
   final _logs = IntakeLogRepository();
   int? _userId;
+  int? get userId => _userId;
   final Map<String, int> _rowIds = {}; // DrinkEntry.id -> intake_logs.id
   Future<void> _pending = Future.value();
 
   // Runs database writes one at a time, in the order they were made.
-  void _save(Future<void> Function(int userId) write) {
+  Future<bool> _save(
+    Future<void> Function(int userId) write, {
+    bool showError = true,
+  }) async {
     final userId = _userId;
-    if (userId == null) return;
+    if (userId == null) return false;
+    final session = _session;
+    var saved = true;
     _pending = _pending.then((_) => write(userId)).catchError((Object e) {
+      saved = false;
       debugPrint('Database write failed: $e');
-      showToast('Could not save your change');
+      if (showError && session == _session) {
+        showToast('Could not save your change');
+      }
     });
+    await _pending;
+    return saved && session == _session;
   }
 
   String _dateKey(DateTime d) =>
@@ -174,20 +191,16 @@ class HydroViewModel extends ChangeNotifier {
     _rowIds[e.id] = await _logs.insertLog(_toLog(userId, e));
   });
 
-  Future<void> _loadFromDatabase() async {
+  Future<void> _loadFromDatabase(int session) async {
     await _pending;
-    _userId = null;
+    if (session != _session) return;
     _rowIds.clear();
-    todayEntries.clear();
-    todayGoalReachedAt = null;
-    celebrationShownToday = false;
-    exerciseEnabled = false;
-    hotWeatherEnabled = false;
 
     var user = await _users.getUserByUsername(username);
+    if (session != _session) return;
     if (user == null) {
       // Placeholder credentials until real authentication is built.
-      await _users.createUser(
+      final id = await _users.createUser(
         User(
           username: username,
           passwordHash: 'not-set',
@@ -196,19 +209,20 @@ class HydroViewModel extends ChangeNotifier {
           createdAt: DateTime.now().toIso8601String(),
         ),
       );
-      user = await _users.getUserByUsername(username);
+      user = await _users.getUserById(id);
     }
     final userId = user!.id!;
-    displayName = user.displayName ?? displayName;
-    unit = WaterUnit.values.byName(user.unit);
-
-    final goal = await _goals.getByUserId(userId);
-    if (goal != null) baseGoalMl = goal.baseGoalMl;
+    final goal = await _goals.loadOrCreate(userId);
 
     final logs = await _logs.getLogsByUserAndDate(
       userId,
       _dateKey(DateTime.now()),
     );
+    if (session != _session) return;
+    displayName = user.displayName ?? displayName;
+    unit = WaterUnit.values.byName(user.unit);
+    isPlusUnlocked = user.tier == 'plus';
+    _baseGoalMl = goal.baseGoalMl;
     var total = 0;
     for (final log in logs) {
       final at = DateTime.parse(log.loggedAt);
@@ -224,7 +238,7 @@ class HydroViewModel extends ChangeNotifier {
         todayGoalReachedAt ??= TimeOfDay.fromDateTime(at);
       }
     }
-    celebrationShownToday = todayGoalReachedAt != null;
+    celebrationShownToday = todayTotalDisplayUnits >= effectiveGoalDisplayUnits;
     _userId = userId;
   }
 
@@ -315,7 +329,7 @@ class HydroViewModel extends ChangeNotifier {
       if (exerciseEnabled) bonus += ((exerciseMinutes / 30) * 350).round();
       if (hotWeatherEnabled) bonus += 500;
     }
-    return (baseGoalMl + bonus).clamp(500, 10000);
+    return (baseGoalMl + bonus).clamp(minGoalMl, maxGoalMl);
   }
 
   int get todayTotalMl => todayEntries.fold(0, (sum, e) => sum + e.ml);
@@ -378,35 +392,12 @@ class HydroViewModel extends ChangeNotifier {
     return (ml / mlPerOz).round();
   }
 
-  // Two decimal places in oz preserve the stored whole ml when saved unchanged.
-  String goalInputText(int ml) =>
-      unit == WaterUnit.ml ? ml.toString() : (ml / mlPerOz).toStringAsFixed(2);
+  String goalInputText(int ml) => unit.goalInputText(ml);
 
-  ({int? ml, String? error}) parseGoalInput(String text) {
-    final value = text.trim();
-    if (value.isEmpty) return (ml: null, error: 'Enter a daily goal.');
-    final inMl = unit == WaterUnit.ml;
-    final pattern = inMl ? RegExp(r'^\d+$') : RegExp(r'^\d+(\.\d{1,2})?$');
-    if (!pattern.hasMatch(value)) {
-      return (
-        ml: null,
-        error: inMl
-            ? 'Enter a whole number in ml.'
-            : 'Enter ounces with up to 2 decimal places.',
-      );
-    }
-    final amount = double.tryParse(value);
-    final ml = amount == null ? null : amount * (inMl ? 1 : mlPerOz);
-    if (ml == null || !ml.isFinite || ml < minGoalMl || ml > maxGoalMl) {
-      return (
-        ml: null,
-        error: inMl
-            ? 'Enter 500 to 10,000 ml.'
-            : 'Enter ${goalInputText(minGoalMl)} to ${goalInputText(maxGoalMl)} oz.',
-      );
-    }
-    return (ml: ml.round(), error: null);
-  }
+  String formatGoal(int ml) => unit.formatGoal(ml);
+
+  ({int? ml, String? error}) parseGoalInput(String text) =>
+      unit.parseGoalInput(text);
 
   // Shared intake validation (QA-01)
   String? validateIntakeMl(int ml) {
@@ -435,27 +426,17 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setUnit(WaterUnit newUnit) {
+  Future<void> setUnit(WaterUnit newUnit) async {
     if (unit == newUnit) return;
+    if (_userId != null) {
+      final saved = await _save((userId) async {
+        if (await _users.updateUnit(userId, newUnit) != 1) {
+          throw StateError('Unit was not updated');
+        }
+      });
+      if (!saved) return;
+    }
     unit = newUnit;
-    _save((userId) async {
-      final old = await _users.getUserById(userId);
-      if (old == null) return;
-      await _users.updateUser(
-        User(
-          id: userId,
-          username: old.username,
-          passwordHash: old.passwordHash,
-          salt: old.salt,
-          displayName: old.displayName,
-          unit: newUnit.name,
-          theme: old.theme,
-          tier: old.tier,
-          tierSig: old.tierSig,
-          createdAt: old.createdAt,
-        ),
-      );
-    });
     notifyListeners();
   }
 
@@ -736,19 +717,61 @@ class HydroViewModel extends ChangeNotifier {
   }
 
   // --- You Tab, Goal & Auth Actions ---
-  void setBaseGoalMl(int newGoalMl) {
-    baseGoalMl = newGoalMl.clamp(minGoalMl, maxGoalMl);
-    final goalToSave = baseGoalMl;
-    _save((userId) async {
-      await _goals.updateBaseGoal(userId, goalToSave);
+  Future<String?> setBaseGoalMl(
+    int newGoalMl, {
+    WaterUnit? selectedUnit,
+  }) async {
+    if (newGoalMl < minGoalMl || newGoalMl > maxGoalMl) {
+      return 'Enter ${(selectedUnit ?? unit).goalRange}.';
+    }
+    final session = _session;
+    final saved = await _save((userId) async {
+      final count = await _goals.updateBaseGoal(
+        userId,
+        newGoalMl,
+        unit: selectedUnit,
+      );
+      if (count != 1) throw StateError('Goal was not updated');
+    }, showError: false);
+    if (!isAuthenticated || session != _session) {
+      return 'Sign in again to change your goal.';
+    }
+    if (!saved) return 'Could not save your goal. Try again.';
+
+    if (selectedUnit != null) unit = selectedUnit;
+    _applyGoal(newGoalMl);
+    showToast('Daily goal updated to ${formatGoal(effectiveGoalMl)}');
+    return null;
+  }
+
+  // A check-in can update SQLite in a separate Android isolate. Queue the
+  // refresh with local saves so an older read cannot overwrite a newer edit.
+  Future<void> refreshGoal() async {
+    final session = _session;
+    final userId = _userId;
+    if (userId == null) return;
+    return _pending = _pending.then((_) async {
+      if (session != _session) return;
+      try {
+        final goal = await _goals.loadOrCreate(userId);
+        if (session != _session || goal.baseGoalMl == baseGoalMl) return;
+        _applyGoal(goal.baseGoalMl);
+        notifyListeners();
+      } catch (e) {
+        if (session == _session) showToast('Could not refresh your goal.');
+      }
     });
+  }
+
+  void _applyGoal(int newGoalMl) {
+    _baseGoalMl = newGoalMl;
     if (todayTotalMl < effectiveGoalMl) {
       todayGoalReachedAt = null;
     } else {
       todayGoalReachedAt ??= TimeOfDay.now();
     }
-    showToast('Daily goal updated to ${formatVolume(effectiveGoalMl)}');
-    notifyListeners();
+    // Changing the target alone must not trigger a logging celebration.
+    celebrationShownToday = todayTotalDisplayUnits >= effectiveGoalDisplayUnits;
   }
 
   void updateProfile({
@@ -783,37 +806,70 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  static String accountHandle(String input) => input.split('@').first.trim();
+
   Future<void> signIn({
     required String emailOrUsername,
     String? newDisplayName,
   }) async {
-    final cleanHandle = emailOrUsername.trim().split('@').first;
-    if (cleanHandle.isNotEmpty) {
-      username = cleanHandle.toLowerCase();
-      if (newDisplayName != null && newDisplayName.trim().isNotEmpty) {
-        displayName = newDisplayName.trim();
-      } else {
-        displayName = cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
-      }
-    }
-    var loaded = true;
+    final cleanHandle = accountHandle(emailOrUsername);
+    if (cleanHandle.isEmpty || isSigningIn) return;
+    _detachUser();
+    final session = _session;
+    isSigningIn = true;
+    username = cleanHandle.toLowerCase();
+    displayName = newDisplayName?.trim().isNotEmpty == true
+        ? newDisplayName!.trim()
+        : cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
+    notifyListeners();
+
     try {
-      await _loadFromDatabase();
+      await _loadFromDatabase(session);
     } catch (e) {
+      if (session != _session) return;
       debugPrint('Database load failed: $e');
-      loaded = false;
+      _detachUser();
+      signInError = 'Could not load your saved data. Please try again.';
+      notifyListeners();
+      return;
     }
+    if (session != _session) return;
+    isSigningIn = false;
     isAuthenticated = true;
     currentTabIndex = 0;
-    showToast(
-      loaded ? 'Welcome back, $displayName!' : 'Could not load your saved data',
-    );
-    notifyListeners();
+    showToast('Welcome back, $displayName!');
+  }
+
+  // Invalidate outstanding reads and UI callbacks. Writes already queued
+  // retain their original user ID and finish before the next load.
+  void _detachUser() {
+    _session++;
+    _userId = null;
+    isAuthenticated = false;
+    isSigningIn = false;
+    signInError = null;
+    _baseGoalMl = GoalSettings.defaultMl;
+    unit = WaterUnit.ml;
+    todayEntries.clear();
+    todayGoalReachedAt = null;
+    celebrationShownToday = false;
+    isPlusUnlocked = false;
+    exerciseEnabled = false;
+    exerciseMinutes = 30;
+    hotWeatherEnabled = false;
+    toastMessage = null;
+    toastUndoCallback = null;
   }
 
   void signOut() {
-    isAuthenticated = false;
+    _detachUser();
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _detachUser();
+    super.dispose();
   }
 
   int get totalLifetimeDaysMet {

@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../../models/hydro_enums.dart';
 import '../../models/user.dart';
 import '../database/database_helper.dart';
 import 'database_validation.dart';
@@ -45,6 +46,16 @@ class UserRepository {
       limit: 1,
     );
     return rows.isEmpty ? null : User.fromMap(rows.first);
+  }
+
+  Future<int> updateUnit(int userId, WaterUnit unit) async {
+    final db = await _databaseHelper.database;
+    return db.update(
+      'users',
+      {'unit': unit.name},
+      where: 'id = ?',
+      whereArgs: [userId],
+    );
   }
 
   Future<int> updateUser(User user) async {
