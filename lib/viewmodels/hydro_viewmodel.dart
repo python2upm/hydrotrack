@@ -848,6 +848,49 @@ class HydroViewModel extends ChangeNotifier {
   }
 }
 
+///create a new acc, loads its default db rows, and signs the user in
+///returns an error msg on failure, or null on success
+Future<String?> register({
+    required String displayNameInput,
+    required String emailOrUsername,
+    required String password,
+  }) async {
+    final cleanHandle = accountHandle(emailOrUsername);
+    if (_signInAttempt != null) return null;
+
+    final attempt = Object();
+    _signInAttempt = attempt;
+    try {
+      final user = await _auth.register(
+        displayName: displayNameInput,
+        username: cleanHandle,
+        password: password,
+      );
+      if (_signInAttempt != attempt) return null;
+
+      _userId = null;
+      _schedule = null;
+      username = user.username;
+      displayName = user.displayName ?? user.username;
+
+      await _loadUserData(attempt, user);
+      if (_signInAttempt != attempt) return null;
+
+      _signInAttempt = null;
+      isAuthenticated = true;
+      currentTabIndex = 0;
+      showToast('Welcome to HydroTrack, $displayName!');
+      return null;
+    } on AuthException catch (e) {
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return e.message;
+    } catch (e) {
+      debugPrint('Registration failed: $e');
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return 'Could not create account. Please try again.';
+    }
+  }
+
   void _detachUser() {
   _signInAttempt = null;
   isAuthenticated = false;

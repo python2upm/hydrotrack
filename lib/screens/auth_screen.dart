@@ -11,12 +11,14 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  bool _isSignUp = false;
+bool _isSignUp = false;
   bool _obscurePassword = true;
+  bool _isLoading = false;
+  String? _authError;
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController(text: 'shawnhee@example.com');
-  final _passwordCtrl = TextEditingController(text: '••••••••');
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
 
   @override
   void dispose() {
@@ -26,12 +28,32 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  void _submit() {
+Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    context.read<HydroViewModel>().signIn(
-      emailOrUsername: _emailCtrl.text,
-      newDisplayName: _isSignUp ? _nameCtrl.text : null,
-    );
+    setState(() {
+      _isLoading = true;
+      _authError = null;
+    });
+
+    final vm = context.read<HydroViewModel>();
+
+    //route sub to reg or login based on active form mode
+    final error = _isSignUp
+        ? await vm.register(
+            displayNameInput: _nameCtrl.text,
+            emailOrUsername: _emailCtrl.text,
+            password: _passwordCtrl.text,
+          )
+        : await vm.signIn(
+            emailOrUsername: _emailCtrl.text,
+            password: _passwordCtrl.text,
+          );
+
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _authError = error;
+    });
   }
 
   @override
@@ -148,28 +170,53 @@ class _AuthScreenState extends State<AuthScreen> {
                           ? 'Enter at least 4 characters'
                           : null,
                     ),
-                    const SizedBox(height: 22),
+                const SizedBox(height: 22),
+
+                    if (_authError != null) ...[
+                      Text(
+                        _authError!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 13,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     FilledButton(
-                      onPressed: _submit,
+                      onPressed: _isLoading ? null : _submit,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 15),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      child: Text(
-                        _isSignUp ? 'Create Account' : 'Sign In',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              _isSignUp ? 'Create Account' : 'Sign In',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                     ),
+
                     const SizedBox(height: 14),
 
                     TextButton(
-                      onPressed: () => setState(() => _isSignUp = !_isSignUp),
+                      //clear any previous auth error when switching btwn sign in and sign up
+                      onPressed: _isLoading
+                          ? null
+                          : () => setState(() {
+                                _isSignUp = !_isSignUp;
+                                _authError = null;
+                              }),
                       child: Text(
                         _isSignUp
                             ? 'Already have an account? Sign In'
