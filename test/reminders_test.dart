@@ -24,9 +24,19 @@ class _ClockViewModel extends HydroViewModel {
 class _TestNotifications extends Fake implements NotificationService {
   bool granted = false;
   int attempts = 0;
+  int requests = 0;
+  int settingsOpened = 0;
 
   @override
-  Future<bool> requestAndroidPermission() async => granted;
+  Future<void> openSettings() async {
+    settingsOpened++;
+  }
+
+  @override
+  Future<bool> requestAndroidPermission() async {
+    requests++;
+    return granted;
+  }
 
   @override
   Future<void> showHydrationNotification({
@@ -94,7 +104,8 @@ void main() {
     vm.addDrink(1997);
     await vm.setReminderSwitches(pauseGoal: true);
     expect(vm.displayCompletionRatio, 1);
-    expect(vm.nextReminderSummary.nextTime, isNull);
+    expect(vm.nextReminderSummary.nextTime, at(7));
+    expect(vm.nextReminderSummary.statusLabel, contains('Tomorrow'));
     expect(vm.nextReminderSummary.statusLabel, contains('Daily goal reached'));
     await vm.setReminderSwitches(pauseGoal: false);
     expect(vm.nextReminderSummary.nextTime, isNotNull);
@@ -349,12 +360,51 @@ void main() {
     await vm.setReminderMode(ReminderMode.customTimes);
     await vm.addCustomReminder(at(6));
     await vm.addCustomReminder(at(12));
+    // The check-in still runs at the start even when all chosen times are quiet.
+    expect(vm.nextReminderAt(at(9)).nextTime, at(20));
+    await vm.setReminderSwitches(checkIn: false);
     expect(vm.nextReminderSummary.nextTime, isNull);
     await vm.addCustomReminder(at(1));
     expect(vm.nextReminderAt(at(23)).nextTime, at(1));
     await vm.toggleCustomReminder(vm.customTimes.first.id, false);
     expect(vm.nextReminderSummary.nextTime, isNull);
   });
+
+  testWidgets(
+    'permission is requested only on entering Reminders, denial links to settings',
+    (tester) async {
+      final vm = await signedIn();
+      final notifications = _TestNotifications();
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: vm,
+          child: MaterialApp(
+            home: Scaffold(
+              body: RemindersTab(notificationService: notifications),
+            ),
+          ),
+        ),
+      );
+      expect(notifications.requests, 0);
+      vm.setTab(2);
+      await tester.pumpAndSettle();
+      expect(notifications.requests, 1);
+      expect(find.text('Paused'), findsOneWidget);
+      await tester.tap(find.text('Open Settings'));
+      await tester.pumpAndSettle();
+      expect(notifications.settingsOpened, 1);
+      await vm.setIntervalHours(3);
+      await tester.pumpAndSettle();
+      expect(notifications.requests, 1);
+      notifications.granted = true;
+      await tester.tap(find.text('Allow'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsNothing);
+      expect(find.text('Open Settings'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 
   testWidgets('test alerts respect permission and report delivery errors', (
     tester,
@@ -392,6 +442,7 @@ void main() {
     final vm = _ClockViewModel();
     addTearDown(vm.dispose);
     await vm.signIn(emailOrUsername: 'river');
+    await vm.setNotificationPermission(true);
     vm.setTab(2);
     await tester.pumpWidget(
       ChangeNotifierProvider<HydroViewModel>.value(

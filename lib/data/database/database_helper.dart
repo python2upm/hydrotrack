@@ -7,7 +7,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const String databaseName = 'hydrotrack.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
 
   Database? _database;
 
@@ -171,9 +171,22 @@ BEGIN
   INSERT INTO reminder_settings (user_id) VALUES (NEW.id);
   INSERT INTO streaks (user_id)           VALUES (NEW.id);
 END''');
+    await _createReminderDelivery(db);
   }
 
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {}
+  Future<void> _createReminderDelivery(Database db) => db.execute('''
+CREATE TABLE reminder_delivery (
+  slot       INTEGER PRIMARY KEY CHECK (slot = 1),
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bonus_date TEXT NOT NULL,
+  bonus_ml   INTEGER NOT NULL DEFAULT 0,
+  drink_reply_id TEXT,
+  goal_reply_id  TEXT
+)''');
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) await _createReminderDelivery(db);
+  }
 
   Future<void> close() async {
     await _database?.close();

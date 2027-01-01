@@ -6,9 +6,12 @@ import '../data/repositories/repositories.dart';
 import '../models/custom_reminder_time.dart';
 import '../models/day_history.dart';
 import '../models/drink_entry.dart';
+import '../models/goal_settings.dart';
 import '../models/hydro_enums.dart';
+import '../models/intake_input.dart';
 import '../models/intake_log.dart';
 import '../models/user.dart';
+import '../services/notification_service.dart';
 import 'reminder_schedule.dart';
 
 class InsightBucket {
@@ -30,9 +33,9 @@ class InsightBucket {
 }
 
 class HydroViewModel extends ChangeNotifier {
-  static const double mlPerOz = 29.5735;
-  static const int minGoalMl = 500;
-  static const int maxGoalMl = 10000;
+  static const double mlPerOz = GoalSettings.mlPerOz;
+  static const int minGoalMl = GoalSettings.minMl;
+  static const int maxGoalMl = GoalSettings.maxMl;
 
   // Navigation
   int currentTabIndex = 0; // 0: Today, 1: Insights, 2: Reminders, 3: You
@@ -63,7 +66,7 @@ class HydroViewModel extends ChangeNotifier {
   // History
   final List<DayHistory> history = [];
 
-  HydroViewModel() {
+  HydroViewModel({this._notifications}) {
     _seedInitialHistory();
   }
 
@@ -120,6 +123,9 @@ class HydroViewModel extends ChangeNotifier {
   }
 
   // Reminders
+  final NotificationService? _notifications;
+  Future<void> _deliveryQueue = Future.value();
+  String? reminderDeliveryError;
   bool notificationPermissionGranted = false;
   ReminderSchedule? _schedule;
   bool get remindersAvailable => _schedule != null;
@@ -144,6 +150,8 @@ class HydroViewModel extends ChangeNotifier {
   final _goals = GoalSettingsRepository();
   final _logs = IntakeLogRepository();
   int? _userId;
+  int? get userId => _userId;
+  String? _loadedDay;
   Object? _signInAttempt;
   final _pendingReminderDeletes = <int, Future<void>>{};
   final Map<String, int> _rowIds = {}; // DrinkEntry.id -> intake_logs.id
@@ -203,14 +211,13 @@ class HydroViewModel extends ChangeNotifier {
     }
     final userId = user!.id!;
     final goal = await _goals.getByUserId(userId);
-    final logs = await _logs.getLogsByUserAndDate(
-      userId,
-      _dateKey(DateTime.now()),
-    );
+    final day = _dateKey(DateTime.now());
+    final logs = await _logs.getLogsByUserAndDate(userId, day);
     if (_signInAttempt != attempt) return;
+    _loadedDay = day;
     displayName = user.displayName ?? displayName;
     unit = WaterUnit.values.byName(user.unit);
-    if (goal != null) baseGoalMl = goal.baseGoalMl;
+    baseGoalMl = goal?.baseGoalMl ?? GoalSettings.defaultMl;
     var total = 0;
     for (final log in logs) {
       final at = DateTime.parse(log.loggedAt);
@@ -314,14 +321,17 @@ class HydroViewModel extends ChangeNotifier {
     });
   }
 
-  int get effectiveGoalMl {
+  int get _goalBonusMl {
     int bonus = 0;
     if (isPlusUnlocked) {
       if (exerciseEnabled) bonus += ((exerciseMinutes / 30) * 350).round();
       if (hotWeatherEnabled) bonus += 500;
     }
-    return (baseGoalMl + bonus).clamp(500, 10000);
+    return bonus;
   }
+
+  int get effectiveGoalMl =>
+      (baseGoalMl + _goalBonusMl).clamp(minGoalMl, maxGoalMl);
 
   int get todayTotalMl => todayEntries.fold(0, (sum, e) => sum + e.ml);
 
@@ -378,61 +388,17 @@ class HydroViewModel extends ChangeNotifier {
     return (inputValue * mlPerOz).round();
   }
 
-  int fromMlForInput(int ml) {
-    if (unit == WaterUnit.ml) return ml;
-    return (ml / mlPerOz).round();
-  }
+  int fromMlForInput(int ml) => unit.displayAmount(ml);
 
-  // Two decimal places in oz preserve the stored whole ml when saved unchanged.
-  String goalInputText(int ml) =>
-      unit == WaterUnit.ml ? ml.toString() : (ml / mlPerOz).toStringAsFixed(2);
+  String goalInputText(int ml) => unit.goalInputText(ml);
 
-  ({int? ml, String? error}) parseGoalInput(String text) {
-    final value = text.trim();
-    if (value.isEmpty) return (ml: null, error: 'Enter a daily goal.');
-    final inMl = unit == WaterUnit.ml;
-    final pattern = inMl ? RegExp(r'^\d+$') : RegExp(r'^\d+(\.\d{1,2})?$');
-    if (!pattern.hasMatch(value)) {
-      return (
-        ml: null,
-        error: inMl
-            ? 'Enter a whole number in ml.'
-            : 'Enter ounces with up to 2 decimal places.',
-      );
-    }
-    final amount = double.tryParse(value);
-    final ml = amount == null ? null : amount * (inMl ? 1 : mlPerOz);
-    if (ml == null || !ml.isFinite || ml < minGoalMl || ml > maxGoalMl) {
-      return (
-        ml: null,
-        error: inMl
-            ? 'Enter 500 to 10,000 ml.'
-            : 'Enter ${goalInputText(minGoalMl)} to ${goalInputText(maxGoalMl)} oz.',
-      );
-    }
-    return (ml: ml.round(), error: null);
-  }
+  ({int? ml, String? error}) parseGoalInput(String text) =>
+      unit.parseGoalInput(text);
 
-  // Shared intake validation (QA-01)
-  String? validateIntakeMl(int ml) {
-    if (ml < 10 || ml > 5000) {
-      return unit == WaterUnit.ml
-          ? 'Enter between 10 and 5,000 ml'
-          : 'Enter between 1 and 169 oz';
-    }
-    return null;
-  }
+  String? validateIntakeMl(int ml) => unit.intakeError(ml);
 
-  ({int? ml, String? error}) parseIntakeInput(String text) {
-    final t = text.trim();
-    if (t.isEmpty) return (ml: null, error: 'Enter an amount');
-    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(t)) {
-      return (ml: null, error: 'Enter a valid number');
-    }
-    final ml = toMl(double.parse(t));
-    final error = validateIntakeMl(ml);
-    return (ml: error == null ? ml : null, error: error);
-  }
+  ({int? ml, String? error}) parseIntakeInput(String text) =>
+      unit.parseIntake(text);
 
   // Actions
   void setTab(int index) {
@@ -574,6 +540,7 @@ class HydroViewModel extends ChangeNotifier {
     exerciseEnabled = exercise;
     exerciseMinutes = minutes.clamp(10, 300);
     hotWeatherEnabled = hotWeather;
+    _syncDelivery();
     if (todayTotalMl < effectiveGoalMl) {
       todayGoalReachedAt = null;
     }
@@ -592,9 +559,109 @@ class HydroViewModel extends ChangeNotifier {
   }
 
   // --- Reminders Actions & Helpers ---
-  void setNotificationPermission(bool granted) {
+  Future<void> setNotificationPermission(bool granted) {
     notificationPermissionGranted = granted;
     notifyListeners();
+    return _syncDelivery();
+  }
+
+  Future<void> refreshReminderDelivery() =>
+      _syncDelivery(checkPermission: true);
+
+  // Device operations run in order, including cancellation during account
+  // switches. A failed alarm registration must not undo a successful DB edit.
+  Future<void> _syncDelivery({bool checkPermission = false}) {
+    final service = _notifications;
+    if (service == null) return Future.value();
+    final schedule = _schedule;
+    return _deliveryQueue = _deliveryQueue.then((_) async {
+      try {
+        if (schedule == null) {
+          await service.cancel();
+          return;
+        }
+        if (_schedule != schedule) return;
+        if (checkPermission) {
+          final granted = await service.permissionGranted();
+          if (_schedule != schedule) return;
+          notificationPermissionGranted = granted;
+        }
+        if (notificationPermissionGranted) {
+          await service.schedule(
+            schedule.userId,
+            schedule.deliveryMinutes,
+            _goalBonusMl,
+          );
+        } else {
+          await service.cancel();
+        }
+        if (_schedule != schedule) return;
+        reminderDeliveryError = null;
+      } catch (e) {
+        debugPrint('Reminder registration failed: $e');
+        if (schedule == null || _schedule != schedule) return;
+        reminderDeliveryError = 'Could not sync reminders with Android.';
+      }
+      notifyListeners();
+    });
+  }
+
+  // Reconcile background actions without replacing in-memory DrinkEntry
+  // objects still used by an editor, pending write or undo callback.
+  Future<void> refreshNotificationChanges() {
+    final userId = _userId;
+    final schedule = _schedule;
+    final initialGoal = baseGoalMl;
+    if (userId == null) return Future.value();
+    return _pending = _pending.then((_) async {
+      try {
+        final today = _dateKey(DateTime.now());
+        final goal = await _goals.getByUserId(userId);
+        final logs = await _logs.getLogsByUserAndDate(userId, today);
+        if (_userId != userId || _schedule != schedule) return;
+        if (_loadedDay != today) {
+          _loadedDay = today;
+          todayEntries.removeWhere(
+            (entry) => _dateKey(entry.timestamp) != today,
+          );
+          todayGoalReachedAt = null;
+          celebrationShownToday = false;
+          exerciseEnabled = hotWeatherEnabled = false;
+          clearToast();
+        }
+        final changedGoal =
+            goal != null &&
+            initialGoal == baseGoalMl &&
+            goal.baseGoalMl != baseGoalMl;
+        if (changedGoal) baseGoalMl = goal.baseGoalMl;
+        final known = _rowIds.values.toSet();
+        for (final log in logs) {
+          if (log.source != 'notification' || known.contains(log.id)) continue;
+          final id = 'db_${log.id}';
+          _rowIds[id] = log.id!;
+          todayEntries.add(
+            DrinkEntry(
+              id: id,
+              ml: log.volumeMl,
+              timestamp: DateTime.parse(log.loggedAt),
+              source: log.source,
+            ),
+          );
+        }
+        todayEntries.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        if (todayTotalMl >= effectiveGoalMl) {
+          todayGoalReachedAt ??= TimeOfDay.now();
+        } else {
+          todayGoalReachedAt = null;
+        }
+        if (changedGoal) celebrationShownToday = displayCompletionRatio >= 1;
+        notifyListeners();
+      } catch (e) {
+        if (_userId == userId && _schedule == schedule) {
+          showToast('Could not refresh notification changes.');
+        }
+      }
+    });
   }
 
   Future<void> retryLoadReminders() async {
@@ -608,6 +675,7 @@ class HydroViewModel extends ChangeNotifier {
       if (_userId != userId || remindersAvailable) return;
       _schedule = schedule;
       notifyListeners();
+      await refreshReminderDelivery();
     } catch (e) {
       debugPrint('Could not load reminders: $e');
       if (_userId == userId) showToast('Could not load your reminders.');
@@ -620,6 +688,7 @@ class HydroViewModel extends ChangeNotifier {
     Future<void> Function(ReminderSchedule) change, {
     String? message,
     VoidCallback? onUndo,
+    String? rescheduledMessage,
   }) {
     final schedule = _schedule;
     if (schedule == null) {
@@ -630,7 +699,10 @@ class HydroViewModel extends ChangeNotifier {
       try {
         await change(schedule);
       } on ReminderScheduleException catch (e) {
-        if (_schedule == schedule) showToast(e.message);
+        if (_schedule == schedule) {
+          showToast(e.message);
+          await _syncDelivery();
+        }
         return;
       } catch (e) {
         debugPrint('Could not save reminder: $e');
@@ -644,6 +716,13 @@ class HydroViewModel extends ChangeNotifier {
         notifyListeners();
       } else {
         showToast(message, onUndo: onUndo);
+      }
+      await _syncDelivery();
+      if (rescheduledMessage != null &&
+          _schedule == schedule &&
+          notificationPermissionGranted &&
+          reminderDeliveryError == null) {
+        showToast(rescheduledMessage);
       }
     });
   }
@@ -700,7 +779,8 @@ class HydroViewModel extends ChangeNotifier {
   Future<void> setActiveHours(TimeOfDay start, TimeOfDay end) =>
       _changeReminder(
         (s) => s.updateSettings(start: start, end: end),
-        message: 'Active hours updated',
+        message: 'Active hours saved.',
+        rescheduledMessage: 'Active hours saved. Reminders rescheduled',
       );
 
   Future<void> setReminderSwitches({
@@ -715,58 +795,14 @@ class HydroViewModel extends ChangeNotifier {
     ),
   );
 
-  bool isActiveTime(TimeOfDay time) {
-    final start = activeStart;
-    final end = activeEnd;
-    final afterStart = time.compareTo(start) >= 0;
-    final beforeEnd = time.compareTo(end) < 0;
-    return start.compareTo(end) < 0
-        ? afterStart && beforeEnd
-        : afterStart || beforeEnd;
-  }
+  bool isActiveTime(TimeOfDay time) => _schedule?.isActive(time) ?? false;
 
   ({TimeOfDay? nextTime, String statusLabel}) get nextReminderSummary =>
       nextReminderAt(TimeOfDay.now());
 
-  ({TimeOfDay? nextTime, String statusLabel}) nextReminderAt(TimeOfDay now) {
-    if (pauseAtGoal && displayCompletionRatio >= 1) {
-      return (nextTime: null, statusLabel: 'Paused · Daily goal reached');
-    }
-
-    const day = 24 * 60;
-    int minutes(TimeOfDay time) => time.hour * 60 + time.minute;
-    final nowMins = minutes(now);
-    int diff;
-    if (reminderMode == ReminderMode.interval) {
-      // Anchor intervals to the start of the active window, even overnight.
-      final start = minutes(activeStart);
-      final elapsed = (nowMins - start) % day;
-      final duration = (minutes(activeEnd) - start) % day;
-      final step = intervalHours * 60;
-      final next = (elapsed ~/ step + 1) * step;
-      diff = (next < duration ? next : day) - elapsed;
-    } else {
-      final active = customTimes.where(
-        (c) => c.enabled && isActiveTime(c.time),
-      );
-      if (active.isEmpty) {
-        return (nextTime: null, statusLabel: 'No active custom times');
-      }
-      diff = active
-          .map((item) {
-            final delta = minutes(item.time) - nowMins;
-            return delta > 0 ? delta : delta + day;
-          })
-          .reduce(math.min);
-    }
-
-    final hrs = diff ~/ 60;
-    final mins = diff % 60;
-    final next = (nowMins + diff) % day;
-    final nextTime = TimeOfDay(hour: next ~/ 60, minute: next % 60);
-    final inText = hrs > 0 ? 'in ${hrs}h ${mins}m' : 'in ${mins}m';
-    return (nextTime: nextTime, statusLabel: inText);
-  }
+  ({TimeOfDay? nextTime, String statusLabel}) nextReminderAt(TimeOfDay now) =>
+      _schedule?.nextAt(now, reachedGoal: displayCompletionRatio >= 1) ??
+      (nextTime: null, statusLabel: 'Reminders unavailable');
 
   // --- You Tab, Goal & Auth Actions ---
   void setBaseGoalMl(int newGoalMl) {
@@ -828,6 +864,8 @@ class HydroViewModel extends ChangeNotifier {
     _signInAttempt = attempt;
     _userId = null;
     _schedule = null;
+    reminderDeliveryError = null;
+    notificationPermissionGranted = false;
     username = cleanHandle.toLowerCase();
     if (newDisplayName != null && newDisplayName.trim().isNotEmpty) {
       displayName = newDisplayName.trim();
@@ -848,6 +886,7 @@ class HydroViewModel extends ChangeNotifier {
     showToast(
       loaded ? 'Welcome back, $displayName!' : 'Could not load your saved data',
     );
+    await refreshReminderDelivery();
   }
 
   void _detachUser() {
@@ -855,10 +894,13 @@ class HydroViewModel extends ChangeNotifier {
     isAuthenticated = false;
     _userId = null;
     _schedule = null;
+    reminderDeliveryError = null;
+    notificationPermissionGranted = false;
   }
 
   void signOut() {
     _detachUser();
+    _syncDelivery();
     clearToast();
   }
 

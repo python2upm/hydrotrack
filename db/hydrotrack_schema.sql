@@ -1,4 +1,4 @@
--- HydroTrack database schema (SQLite / sqflite)  |  schema version 1
+-- HydroTrack database schema (SQLite / sqflite)  |  schema version 2
 -- NOTE for Flutter: foreign keys are OFF by default in SQLite.
 -- In sqflite call:  onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON')
 
@@ -81,6 +81,16 @@ CREATE TABLE reminder_settings (
   CHECK (active_start <> active_end)           -- FR-8.2
 );
 
+-- One device can deliver reminders for only one local account at a time.
+CREATE TABLE reminder_delivery (
+  slot       INTEGER PRIMARY KEY CHECK (slot = 1),
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bonus_date TEXT NOT NULL,
+  bonus_ml   INTEGER NOT NULL DEFAULT 0,
+  drink_reply_id TEXT,
+  goal_reply_id  TEXT
+);
+
 -- 8. STREAKS (one row per user) ------------------------------------------
 CREATE TABLE streaks (
   user_id             INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -118,3 +128,5 @@ BEGIN
   INSERT INTO reminder_settings (user_id) VALUES (NEW.id);
   INSERT INTO streaks (user_id)           VALUES (NEW.id);
 END;
+
+PRAGMA user_version = 2;

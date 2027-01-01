@@ -9,20 +9,76 @@ import '../models/hydro_enums.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/wheel_time_picker.dart';
 
-class RemindersTab extends StatelessWidget {
+class RemindersTab extends StatefulWidget {
   const RemindersTab({super.key, this.notificationService});
 
   final NotificationService? notificationService;
 
+  @override
+  State<RemindersTab> createState() => _RemindersTabState();
+}
+
+class _RemindersTabState extends State<RemindersTab> {
   NotificationService get _notifications =>
-      notificationService ?? NotificationService.instance;
+      widget.notificationService ?? NotificationService.instance;
+
+  bool _prompted = false;
+  bool _requesting = false;
+  String? _hoursError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final vm = context.watch<HydroViewModel>();
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        _prompted ||
+        vm.currentTabIndex != 2 ||
+        !vm.remindersAvailable) {
+      return;
+    }
+    _prompted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          vm.currentTabIndex == 2 &&
+          !vm.notificationPermissionGranted) {
+        _requestPermission(context);
+      }
+    });
+  }
+
+  Future<void> _openSettings() async {
+    try {
+      await _notifications.openSettings();
+    } catch (_) {
+      if (mounted) {
+        context.read<HydroViewModel>().showToast(
+          'Could not open Android settings.',
+        );
+      }
+    }
+  }
+
+  void _saveHours(TimeOfDay start, TimeOfDay end) {
+    setState(() {
+      _hoursError = start == end
+          ? 'Start and end time cannot be the same.'
+          : null;
+    });
+    if (_hoursError == null) {
+      context.read<HydroViewModel>().setActiveHours(start, end);
+    }
+  }
 
   Future<bool> _requestPermission(BuildContext context) async {
+    if (_requesting) return false;
+    _requesting = true;
     final state = context.read<HydroViewModel>();
     try {
       final granted = await _notifications.requestAndroidPermission();
       if (!context.mounted) return false;
-      state.setNotificationPermission(granted);
+      await state.setNotificationPermission(granted);
+      if (!context.mounted) return false;
       if (!granted) state.showToast('Permission denied in system settings');
       return granted;
     } catch (e) {
@@ -31,6 +87,8 @@ class RemindersTab extends StatelessWidget {
         state.showToast('Could not check notification permission.');
       }
       return false;
+    } finally {
+      _requesting = false;
     }
   }
 
@@ -41,7 +99,7 @@ class RemindersTab extends StatelessWidget {
       await _notifications.showHydrationNotification(
         title: checkIn ? 'Daily check-in' : 'Doing okay. Keep it flowing!',
         body: checkIn
-            ? "Today's goal is ${state.formatVolume(state.effectiveGoalMl)}. Tap Set goal to change it."
+            ? "Today's goal is ${state.formatVolume(state.effectiveGoalMl)}. Reply with a goal in ${state.unit.name}."
             : '${state.formatDisplayUnits(state.remainingTodayDisplayUnits)} to go today.',
         add250Label: '+${state.formatVolume(250)}',
         add500Label: '+${state.formatVolume(500)}',
@@ -153,42 +211,50 @@ class RemindersTab extends StatelessWidget {
                   color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
                 ),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.notifications_active_outlined,
-                    color: Color(0xFFD97706),
+                  const Text(
+                    'Your schedule is saved. Allow Android notifications to receive reminders.',
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Enable Android notifications so HydroTrack can nudge you on time.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: () async {
+                          if (await _requestPermission(context) &&
+                              context.mounted) {
+                            state.showToast('Notifications enabled');
+                          }
+                        },
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: const Text('Allow'),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () async {
-                      if (await _requestPermission(context) &&
-                          context.mounted) {
-                        state.showToast('Notifications enabled');
-                      }
-                    },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                      TextButton(
+                        onPressed: _openSettings,
+                        child: const Text('Open Settings'),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: const Text('Allow'),
+                    ],
                   ),
                 ],
+              ),
+            ),
+
+          if (state.reminderDeliveryError case final error?)
+            ListTile(
+              title: Text(error),
+              trailing: TextButton(
+                onPressed: state.refreshReminderDelivery,
+                child: const Text('Retry'),
               ),
             ),
 
@@ -387,7 +453,7 @@ class RemindersTab extends StatelessWidget {
                                     ),
                                   ),
                                   if (!state.isActiveTime(item.time))
-                                    const Text('Quiet hours'),
+                                    const Text('Skipped: in quiet hours'),
                                 ],
                               ),
                             ),
@@ -442,7 +508,7 @@ class RemindersTab extends StatelessWidget {
                         title: 'Active start',
                       );
                       if (context.mounted && picked != null) {
-                        state.setActiveHours(picked, state.activeEnd);
+                        _saveHours(picked, state.activeEnd);
                       }
                     },
                   ),
@@ -462,7 +528,7 @@ class RemindersTab extends StatelessWidget {
                         title: 'Quiet hours start',
                       );
                       if (context.mounted && picked != null) {
-                        state.setActiveHours(state.activeStart, picked);
+                        _saveHours(state.activeStart, picked);
                       }
                     },
                   ),
@@ -472,6 +538,16 @@ class RemindersTab extends StatelessWidget {
           ),
 
           const SizedBox(height: 18),
+
+          if (_hoursError case final error?)
+            Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          Text(
+            'Quiet hours · ${state.activeEnd.format(context)} – ${state.activeStart.format(context)}',
+          ),
+          const SizedBox(height: 14),
 
           // Alert Behavior Switches
           const Text(
@@ -493,7 +569,9 @@ class RemindersTab extends StatelessWidget {
                     'Daily check-in',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle: const Text('Morning hydration kickoff nudge'),
+                  subtitle: Text(
+                    'Set your goal at ${state.activeStart.format(context)}',
+                  ),
                   value: state.dailyCheckIn,
                   onChanged: (v) => state.setReminderSwitches(checkIn: v),
                 ),
@@ -562,7 +640,17 @@ class _NextReminderTextState extends State<_NextReminderText> {
 
   @override
   Widget build(BuildContext context) {
-    final summary = context.watch<HydroViewModel>().nextReminderSummary;
+    final vm = context.watch<HydroViewModel>();
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        (!vm.notificationPermissionGranted ||
+            vm.reminderDeliveryError != null)) {
+      return const Text(
+        'Paused',
+        style: TextStyle(fontWeight: FontWeight.w800),
+      );
+    }
+    final summary = vm.nextReminderSummary;
     return Text(
       summary.nextTime != null
           ? '${summary.nextTime!.format(context)} (${summary.statusLabel})'

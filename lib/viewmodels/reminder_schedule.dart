@@ -35,6 +35,69 @@ class ReminderSchedule {
   bool get vibrationOnly => _settings.vibrationOnly;
   bool get pauseAtGoal => _settings.pauseAtGoal;
   late final times = UnmodifiableListView(_times);
+  int get userId => _settings.userId;
+
+  static int minuteOfDay(TimeOfDay time) => time.hour * 60 + time.minute;
+
+  bool isActive(TimeOfDay time) {
+    final start = minuteOfDay(activeStart);
+    return (minuteOfDay(time) - start) % 1440 <
+        (minuteOfDay(activeEnd) - start) % 1440;
+  }
+
+  // A check-in and a drink at the same minute share one device alarm.
+  List<int> get deliveryMinutes {
+    final slots = drinkMinutes;
+    if (dailyCheckIn) slots.add(minuteOfDay(activeStart));
+    return slots.toList()..sort();
+  }
+
+  Set<int> get drinkMinutes {
+    final start = minuteOfDay(activeStart);
+    final duration = (minuteOfDay(activeEnd) - start) % 1440;
+    final slots = <int>{};
+    if (mode == ReminderMode.interval) {
+      for (var offset = 0; offset < duration; offset += intervalHours * 60) {
+        slots.add((start + offset) % 1440);
+      }
+    } else {
+      for (final item in times) {
+        if (item.enabled && isActive(item.time)) {
+          slots.add(minuteOfDay(item.time));
+        }
+      }
+    }
+    return slots;
+  }
+
+  ({TimeOfDay? nextTime, String statusLabel}) nextAt(
+    TimeOfDay now, {
+    required bool reachedGoal,
+  }) {
+    final slots = deliveryMinutes;
+    if (slots.isEmpty) {
+      return (nextTime: null, statusLabel: 'No active custom times');
+    }
+    final current = minuteOfDay(now);
+    final paused = pauseAtGoal && reachedGoal;
+    final next = paused
+        ? slots.first + 1440
+        : slots.firstWhere(
+            (slot) => slot > current,
+            orElse: () => slots.first + 1440,
+          );
+    final diff = next - current;
+    final hours = diff ~/ 60;
+    final minutes = diff % 60;
+    return (
+      nextTime: TimeOfDay(hour: next ~/ 60 % 24, minute: next % 60),
+      statusLabel: paused
+          ? 'Tomorrow · Daily goal reached'
+          : hours > 0
+          ? 'in ${hours}h ${minutes}m'
+          : 'in ${minutes}m',
+    );
+  }
 
   static TimeOfDay _parse(String value) {
     validateTime(value);
@@ -54,6 +117,11 @@ class ReminderSchedule {
     );
     validateTime(settings.activeStart);
     validateTime(settings.activeEnd);
+    if (settings.activeStart == settings.activeEnd ||
+        settings.intervalHours < 1 ||
+        settings.intervalHours > 4) {
+      throw const ReminderScheduleException('Invalid saved reminder settings.');
+    }
     final rows = await ReminderRepository().getRemindersByUser(userId);
     return ReminderSchedule._(settings, [
       for (final row in rows)
