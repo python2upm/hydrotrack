@@ -1,3 +1,7 @@
+import 'dart:isolate';
+import 'dart:ui' show IsolateNameServer;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hydrotrack/screens/insights_tab.dart';
 import 'package:provider/provider.dart';
@@ -10,8 +14,50 @@ import '../widgets/add_water_sheet.dart';
 import '../widgets/undo_toast.dart';
 import 'you_tab.dart';
 
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  AppLifecycleListener? _lifecycle;
+  ReceivePort? _changes;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final state = context.read<HydroViewModel>();
+    final changes = ReceivePort();
+    _changes = changes;
+    IsolateNameServer.registerPortWithName(
+      changes.sendPort,
+      NotificationService.changePort,
+    );
+    changes.listen((owner) {
+      if (mounted && state.userId == owner) state.refreshNotificationChanges();
+    });
+    _lifecycle = AppLifecycleListener(
+      onResume: () async {
+        await state.refreshNotificationChanges();
+        if (mounted && state.isAuthenticated) {
+          await state.refreshReminderDelivery();
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    if (_changes != null) {
+      IsolateNameServer.removePortNameMapping(NotificationService.changePort);
+      _changes?.close();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,18 +70,6 @@ class AppShell extends StatelessWidget {
       const RemindersTab(),
       const YouTab(),
     ];
-
-    NotificationService.instance.onNotificationAction = (actionId) {
-      if (actionId == 'add_250') {
-        state.addDrink(250, source: 'notification');
-      } else if (actionId == 'add_500') {
-        state.addDrink(500, source: 'notification');
-      } else if (actionId == 'custom_drink') {
-        showAddWaterSheet(context, source: 'notification');
-      } else if (actionId == 'set_goal') {
-        state.setTab(3);
-      }
-    };
 
     return Stack(
       children: [
