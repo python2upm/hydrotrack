@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/range_pill.dart';
 import '../widgets/stat_card.dart';
@@ -60,6 +61,7 @@ class _InsightsTabState extends State<InsightsTab> {
   Widget build(BuildContext context) {
     final vm = context.watch<HydroViewModel>();
     final primary = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
     final isWeek = _range == InsightsRange.week;
 
     final dailySeries = isWeek ? vm.last7DaysSeries : vm.last28DaysSeries;
@@ -115,15 +117,17 @@ class _InsightsTabState extends State<InsightsTab> {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        padding: AppLayout.screen,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Text(
                 'Insights',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
               Container(
                 padding: const EdgeInsets.all(4),
@@ -133,6 +137,7 @@ class _InsightsTabState extends State<InsightsTab> {
                   border: Border.all(color: Theme.of(context).dividerColor),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     RangePill(
                       label: 'Week',
@@ -157,117 +162,93 @@ class _InsightsTabState extends State<InsightsTab> {
           ),
           const SizedBox(height: 16),
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            child: Row(
+            padding: AppLayout.cardPadding,
+            decoration: AppLayout.card(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        selectedBucket.headerTitle,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurface
-                              .withValues(alpha: 0.6),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+                Text(
+                  selectedBucket.headerTitle,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                AppLayout.labelGap,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        text: vm.formatVolume(selectedBucket.totalMl),
+                        style: Theme.of(context).textTheme.titleLarge,
                         children: [
-                          Text(
-                            vm.formatVolume(selectedBucket.totalMl),
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '/ ${vm.formatVolume(selectedBucket.goalMl)}',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: Theme.of(context).colorScheme.onSurface
-                                  .withValues(alpha: 0.55),
-                            ),
+                          TextSpan(
+                            text:
+                                ' / ${vm.formatVolume(selectedBucket.goalMl)}',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color:
-                        (selectedBucket.metGoal
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFF59E0B))
-                            .withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    selectedBucket.statusBadge,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: selectedBucket.metGoal
-                          ? const Color(0xFF10B981)
-                          : const Color(0xFFD97706),
                     ),
-                  ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            (selectedBucket.metGoal
+                                    ? scheme.success
+                                    : scheme.warning)
+                                .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        selectedBucket.statusBadge,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: selectedBucket.metGoal
+                              ? scheme.success
+                              : scheme.warning,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
+            padding: AppLayout.cardPadding,
+            decoration: AppLayout.card(context),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
                     Text(
                       isWeek ? 'Last 7 days' : 'Last 4 weeks',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 14,
-                          height: 2,
-                          color: const Color(0xFF10B981),
-                        ),
+                        Container(width: 14, height: 2, color: scheme.success),
                         const SizedBox(width: 6),
                         Text(
                           'Goal (${vm.formatVolume(vm.effectiveGoalMl)})',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.onSurface
-                                .withValues(alpha: 0.6),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -297,8 +278,7 @@ class _InsightsTabState extends State<InsightsTab> {
                             child: CustomPaint(
                               size: Size(constraints.maxWidth, 2),
                               painter: _DashedLinePainter(
-                                color: const Color(0xFF10B981)
-                                    .withValues(alpha: 0.75),
+                                color: scheme.success.withValues(alpha: 0.75),
                               ),
                             ),
                           ),
@@ -336,9 +316,9 @@ class _InsightsTabState extends State<InsightsTab> {
                                           color: isSelected
                                               ? primary
                                               : (item.metGoal
-                                                    ? const Color(
-                                                        0xFF10B981,
-                                                      ).withValues(alpha: 0.75)
+                                                    ? scheme.success.withValues(
+                                                        alpha: 0.75,
+                                                      )
                                                     : primary.withValues(
                                                         alpha: 0.28,
                                                       )),
@@ -350,19 +330,21 @@ class _InsightsTabState extends State<InsightsTab> {
                                       const SizedBox(height: 8),
                                       SizedBox(
                                         height: 18,
-                                        child: Text(
-                                          item.label,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: isSelected
-                                                ? FontWeight.w800
-                                                : FontWeight.w600,
-                                            color: isSelected
-                                                ? primary
-                                                : Theme.of(context)
-                                                      .colorScheme
-                                                      .onSurface
-                                                      .withValues(alpha: 0.6),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            item.label,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w800
+                                                  : FontWeight.w600,
+                                              color: isSelected
+                                                  ? primary
+                                                  : Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -381,12 +363,11 @@ class _InsightsTabState extends State<InsightsTab> {
                 Center(
                   child: Text(
                     isWeek
-                        ? 'Tap any bar to inspect daily intake & goal timestamp'
-                        : 'Tap any week (W1–W4) to inspect weekly average',
+                        ? 'Tap a bar to see intake and goal time.'
+                        : 'Tap a week to see the daily average.',
                     style: TextStyle(
-                      fontSize: 11.5,
-                      color: Theme.of(context).colorScheme.onSurface
-                          .withValues(alpha: 0.5),
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -394,32 +375,40 @@ class _InsightsTabState extends State<InsightsTab> {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: StatCard(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact =
+                  constraints.maxWidth < 348 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 16;
+              final stats = [
+                StatCard(
                   label: 'Avg per day',
                   value: vm.formatVolume(avgMl),
                   icon: Icons.water_drop_outlined,
+                  compact: compact,
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: StatCard(
-                  label: 'Days goal met',
+                StatCard(
+                  label: 'Goal met',
                   value: '$daysGoalMet / ${dailySeries.length}',
                   icon: Icons.check_circle_outline_rounded,
+                  compact: compact,
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: StatCard(
+                StatCard(
                   label: 'Best day',
                   value: bestDayValue,
                   icon: Icons.emoji_events_outlined,
+                  compact: compact,
                 ),
-              ),
-            ],
+              ];
+              if (compact) return Column(spacing: 8, children: stats);
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [for (final stat in stats) Expanded(child: stat)],
+                ),
+              );
+            },
           ),
         ],
       ),

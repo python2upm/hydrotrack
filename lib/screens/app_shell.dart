@@ -16,7 +16,6 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<HydroViewModel>();
-    final primary = Theme.of(context).colorScheme.primary;
 
     final pages = [
       const TodayTab(),
@@ -52,7 +51,6 @@ class AppShell extends StatelessWidget {
               child: SizedBox(
                 height: 68,
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _NavItem(
                       icon: Icons.water_drop_rounded,
@@ -63,35 +61,19 @@ class AppShell extends StatelessWidget {
                     _NavItem(
                       icon: Icons.bar_chart_rounded,
                       label: 'Insights',
+                      flex: 14,
                       selected: state.currentTabIndex == 1,
                       onTap: () => state.setTab(1),
                     ),
-                    GestureDetector(
-                      onTap: () => showAddWaterSheet(context),
-                      child: Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: primary,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: primary.withValues(alpha: 0.35),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
+                    IconButton.filled(
+                      tooltip: 'Add water',
+                      onPressed: () => showAddWaterSheet(context),
+                      icon: const Icon(Icons.add_rounded, size: 28),
                     ),
                     _NavItem(
                       icon: Icons.notifications_rounded,
                       label: 'Reminders',
+                      flex: 14,
                       selected: state.currentTabIndex == 2,
                       onTap: () => state.setTab(2),
                     ),
@@ -116,12 +98,14 @@ class AppShell extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   final IconData icon;
   final String label;
+  final int flex;
   final bool selected;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.icon,
     required this.label,
+    this.flex = 10,
     required this.selected,
     required this.onTap,
   });
@@ -130,27 +114,43 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected
         ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
+        : Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: color,
-              ),
+    return Expanded(
+      flex: flex,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: color, size: 24),
+                const SizedBox(height: 2),
+                SizedBox(
+                  height: 20,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

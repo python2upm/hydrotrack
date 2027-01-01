@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Goal · HydroTrack+ design handoff</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.45 "Segoe UI",system-ui,sans-serif;color:#10213b;background:#f4f7fc;--blue:#0a58f6;--muted:#52637b;--border:#dce4f0}
+body,h1,h2,h3,p{margin:0}
+body{min-height:100vh;background:radial-gradient(circle at 48% 48%,#dbeaff,transparent 45%)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;padding:0;background:none;border:0;text-align:left}
+button:hover{filter:brightness(.93)}
+button:disabled{cursor:wait;opacity:.7}
+:focus-visible{outline:3px solid #5591ff;outline-offset:3px}
+svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+header,footer,.row,.brand,.item,.key{display:flex;align-items:center;gap:12px}
+.between,header,footer{justify-content:space-between}
+header,footer{max-width:1300px;padding:22px 38px;margin:auto}
+.brand{font-size:21px;font-weight:750;letter-spacing:-.6px}
+.mark{display:grid;place-items:center;background:var(--blue);border-radius:12px;color:white;width:38px;height:38px}
+header .row,footer{font-size:13px;color:var(--muted)}
+header button, .key{font-size:13px;font-weight:650}
+header button{padding:9px 14px;border:1px solid var(--border);border-radius:12px;background:white;color:#10213b}
+main{display:grid;grid-template-columns:minmax(235px,293px) minmax(350px,396px) minmax(245px,302px);gap:clamp(24px,5vw,92px);align-items:center;justify-content:center;padding:24px 36px 32px;max-width:1380px;margin:auto}
+.index,h3,.part{font-size:11px;text-transform:uppercase;letter-spacing:1.6px;font-weight:750;color:var(--blue)}
+h1{font-size:clamp(34px,3.4vw,48px);line-height:1.1;letter-spacing:-2px;margin:10px 0 14px}
+aside>p,section>p{color:var(--muted)}
+nav{display:grid;gap:6px;margin:30px 0 0}
+nav button{display:flex;align-items:center;padding:12px;gap:13px;border-radius:16px;font-weight:650;border:1px solid transparent}
+nav button span,.icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#e6edf8;color:#52637b;font-size:13px;font-weight:700}
+nav button[aria-current=true]{background:white;color:var(--blue);border-color:#cbdcf8;box-shadow:0 6px 16px #135abc0a}
+nav button[aria-current=true] span{background:var(--blue);color:white}
+nav svg{margin-left:auto;width:17px}
+.side{border-top:1px solid #cfdced;padding-top:20px;margin-top:24px}
+.key{justify-content:space-between;gap:8px;margin-top:16px}
+.group{padding:3px;display:flex;border:1px solid var(--border);border-radius:12px;background:#e9eff7}
+.group button{padding:7px 12px;border-radius:9px;min-width:48px;text-align:center}
+.group button[aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 5px #143f7620}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.5px;margin:10px 0}
+#note{min-height:94px}
+#tip{font-size:14px;margin:8px 0 0;color:var(--muted)}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.try button{font-size:13px;font-weight:650;padding:8px 12px;background:#fff;border:1px solid var(--border);color:#174eac;border-radius:11px}
+.phone{--ink:#0f172a;--canvas:#f5f7fb;--card:white;--soft:#e6efff;--accent:#0a58f6;--on:#fff;--good:#00694b;--caution:#874600;--error:#b42318;--wash:#fff2dd;--danger:#fff0ee;--track:#c6d2e4;color:var(--ink);background:var(--canvas);border:8px solid #152238;box-shadow:0 0 0 2px #8fa0b8,0 30px 62px -18px #173c753d;border-radius:41px;position:relative;overflow:hidden;height:774px;font-size:14px;margin:0;width:100%;display:flex;flex-direction:column}
+.phone.dark{--ink:#f8fafc;--canvas:#0c0f16;--card:#151a24;--soft:#1c345e;--accent:#91b5ff;--on:#062555;--good:#62e1b4;--caution:#ffc66d;--error:#ffb4ab;--wash:#332516;--danger:#3a232b;--muted:#afbdd3;--track:#424c63;--border:#344156;color-scheme:dark}
+.status{font-size:12px;padding:13px 24px 5px;font-weight:700}
+.status svg{width:18px;height:18px}
+#screen{display:flex;flex-direction:column;flex:1;min-height:0}
+.screen{padding:16px 20px 12px;overflow:auto;flex:1}
+.phone h2{font-size:26px;margin:2px 0 16px;font-weight:800}
+.phone h4{font-size:16px;letter-spacing:-.2px;margin:0}
+.phone small,.phone .copy{font-size:13px;color:var(--muted);display:block;line-height:1.4}
+.card,.item{background:var(--card);padding:16px;border-radius:20px;border:1px solid var(--border);width:100%;margin-top:12px}
+.item{min-height:72px}
+.item .details,.line .details{flex:1}
+.icon{color:var(--accent);background:var(--soft);height:40px;width:40px;border-radius:14px}
+.link,.value{color:var(--accent);font-weight:700}
+.hero{display:flex;gap:22px;align-items:center;padding:0 0 6px;justify-content:center}
+.hero svg.bottle{width:95px;height:156px;stroke:none}
+.total{font-size:40px;line-height:1.15;font-weight:750;letter-spacing:-1.6px}
+.total b{font-size:16px;letter-spacing:0;color:var(--muted)}
+.face{display:flex;align-items:center;gap:6px;margin:14px 0 5px;font-weight:700}
+.face svg{width:30px;height:32px;stroke:none}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 18px}
+.quick span{font-size:12px;font-weight:700;text-align:center;padding:14px 0;border-radius:14px;background:var(--card);border:1px solid var(--border)}
+.quick span:last-child{color:var(--accent);background:var(--soft)}
+.tag{background:var(--soft);color:var(--accent);font-size:12px;font-weight:700;padding:6px 10px;border-radius:20px}
+.bar{display:flex;align-items:center;justify-content:space-around;background:var(--card);padding:12px 0 16px;border-top:1px solid var(--border)}
+.bar>*{display:grid;justify-items:center;font-size:11px;gap:3px;font-weight:650;color:var(--muted)}
+.bar .here{color:var(--accent)}
+.bar .add{width:43px;height:43px;border-radius:50%;align-items:center;background:var(--accent);color:var(--on)}
+.scrim{position:absolute;inset:0;background:#06163569;display:flex;align-items:end}
+.sheet{max-height:96%;width:100%;padding:12px 20px 22px;background:var(--card);border-radius:24px 24px 0 0;overflow:auto;scrollbar-width:thin}
+.handle{width:40px;height:4px;border-radius:3px;background:var(--track);margin:0 auto 14px}
+.sheet h2{margin:0;font-size:20px;letter-spacing:-.3px}
+.sheet .row+ .copy,.sheet .card+.copy{margin-top:12px}
+.close{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--canvas);color:var(--muted)}
+.primary,.secondary{display:block;width:100%;padding:14px 10px;text-align:center;font-weight:700;border-radius:14px;min-height:48px}
+.primary{background:var(--accent);color:var(--on);margin-top:16px}
+.secondary{color:var(--accent);margin-top:4px}
+.preview{background:var(--soft);color:var(--accent);padding:16px;border-radius:20px;margin-top:16px}
+.preview .result{font-size:28px;font-weight:800;letter-spacing:-.8px}
+.preview .delta{padding:5px 9px;border-radius:10px;background:var(--card);font-weight:700}
+.line{display:flex;align-items:center;gap:12px;width:100%;min-height:50px}
+.line em{font-size:13px;color:var(--muted);font-style:normal}
+.line+.line,.rule{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.screen>.line+.line{margin-top:6px;padding-top:6px}
+.field{display:flex;padding:12px 14px;justify-content:space-between;align-items:center;border-radius:14px;border:1px solid var(--track);font-weight:600;gap:10px;margin-top:12px;color:var(--muted)}
+.field:focus-within{border-color:var(--accent)}
+input{background:transparent;width:100%;min-width:0;outline:none!important;border:0;flex:1;font-size:16px;font-weight:700;color:var(--ink)}
+[role=switch]{width:46px;height:28px;padding:4px;border-radius:22px;background:var(--track);flex:none}
+[role=switch]::after{content:"";display:block;width:20px;height:20px;background:white;border-radius:100%}
+[aria-checked=true]{background:var(--accent)}
+[aria-checked=true]::after{margin-left:auto;background:var(--on)}
+.warning,.error,.saved{padding:12px 14px;border-radius:14px;font-size:13px;margin-top:12px;font-weight:600}
+.warning{color:var(--caution);background:var(--wash)}
+.error{color:var(--error);background:var(--danger)}
+.saved{color:var(--good);background:color-mix(in srgb,var(--good) 10%,var(--card))}
+[hidden]{display:none!important}
+@media(max-width:1020px){main{grid-template-columns:minmax(230px,310px) minmax(340px,396px);gap:26px}aside{grid-column:1;grid-row:1}section{grid-column:1;grid-row:2}.phone{grid-column:2;grid-row:1/3}nav{margin-top:14px;gap:1px}nav button{padding:6px}.side{margin-top:12px;padding-top:12px}h1{font-size:32px}#note{min-height:0}}
+@media(max-width:720px){main{display:flex;flex-direction:column;align-items:stretch;padding:12px 14px 24px;max-width:440px}header,footer{padding:14px;flex-wrap:wrap}header .row>span,aside>p,aside .index{display:none}h1{font-size:26px;margin:0}nav{display:flex;overflow-x:auto;gap:8px}nav button{white-space:nowrap;font-size:13px;padding:4px 10px}nav svg{display:none}.phone{height:735px}.screen,.sheet{padding-left:14px;padding-right:14px}.hero{gap:8px}.total{font-size:32px}.quick span{font-size:11px}section{padding:0 6px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="mark" id="logo"></span>HydroTrack</div><div class="row"><span>W12-UI-01 &nbsp; / &nbsp; #57</span><button data-action="reset">Reset demo</button></div></header>
+<main>
+<aside><div class="index">HydroTrack+ &nbsp; / &nbsp; Flow 07</div><h1>Smart Goal</h1><p>Explore how exercise and hot weather change today’s target. Try the controls in the phone or jump to any step.</p><nav aria-label="Wireframe states" id="nav"></nav></aside>
+<div class="phone" id="phone"><div class="status row between"><span>9:41</span><div class="row" id="status"></div></div><div id="screen"></div></div>
+<section><div class="index" id="step"></div><h2 id="title"></h2><p id="note"></p>
+<div class="side"><h3>Preview settings</h3><div class="key">Appearance<div class="group" id="theme"></div></div><div class="key">Volume unit<div class="group" id="units"></div></div></div>
+<div class="side"><h3>Try another path</h3><p id="tip"></p><div class="try" id="cases"></div></div>
+</section>
+</main>
+<footer><span>Chong Yu Ming &nbsp; / &nbsp; UI &amp; UX design</span><span>Interactive wireframe &nbsp; · &nbsp; Sample data only</span></footer>
+<script>
+const $ = id => document.getElementById(id);
+const paths = {
+  drop:'M12 2C10 6 4 11 4 15a8 8 0 0 0 16 0c0-4-6-9-8-13ZM8 15q0 3 3 4',
+  lock:'M7 10V7a5 5 0 0 1 10 0v3 M5 10h14v11H5z M12 14v3',
+  arrow:'m9 6 6 6-6 6', close:'M6 6l12 12M6 18 18 6', add:'M12 4v16M4 12h16',
+  star:'M10 3 8 10l-6 2 6 2 2 7 2-7 7-2-7-2z M19 2v6 M16 5h6',
+  check:'M4 12l5 5L20 6',bars:'M5 20v-6M12 20V5M19 20V9',
+  bell:'M6 9a6 6 0 1 1 12 0v5l2 3H4l2-3zM10 21h4',
+  user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+  run:'M15 4a1.4 1.4 0 1 0 0 .1M5 11l3-4 5 1 3 4h5M13 8l-3 6 5 2v6M9 16l-2 4H2',
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1',
+  signal:'M3 19v-2m5 2v-6m5 6V9m5 10V5',battery:'M2 7h18v10H2zM23 10v4M5 10h12v4H5z',
+};
+const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+$('logo').innerHTML=icon('drop');
+$('status').innerHTML=icon('signal')+icon('battery');
+
+const steps = [
+  ['Today','Find Smart Goal','Start on Today. The card shows a lock for free users. The daily target and the You tab are alternative entry points.'],
+  ['Daily goal','Keep the base separate','Open Smart Goal from the daily goal sheet. Canceling the upgrade brings you back here without changing the base.'],
+  ['Unlock Plus','Preview the upgrade','The first attempt simulates a failed save. Retry to unlock. From Today, tap the newly unlocked card again. From Daily goal, continue directly to the editor.'],
+  ['Adjustments','Preview today’s target','Try 45 minutes of exercise and hot weather. The preview adds 525 ml and 500 ml. Only Apply changes today’s goal.'],
+  ['Applied','See progress update','Today shows the adjusted target, its breakdown and the new remaining volume. Existing logs stay intact. The next day starts at the base goal.'],
+  ['Plan settings','Return to free','You opens the same upgrade or adjustment sheet. Switching to the free plan clears the boosts, keeps the base goal and leaves all logged drinks intact.'],
+];
+let dark=false, oz=false, stage, base, consumed, plus, saved, draft, origin, busy, failed, message, timer;
+let dailySource=0;
+const empty = () => ({exercise:false, minutes:'30', heat:false});
+const sample = () => ({exercise:true, minutes:'45', heat:true});
+const fmt = ml => oz ? (ml/29.5735).toFixed(2)+' oz' : ml.toLocaleString('en-US')+' ml';
+const escape = text => String(text).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+const button = (label,action,cls='primary') =>
+  '<button class="'+cls+'" data-action="'+action+'">'+label+'</button>';
+function numbers(data) {
+  const n=Number(data.minutes);
+  const invalid=data.exercise && (!/^\d+$/.test(data.minutes) || !Number.isSafeInteger(n) || n<=0);
+  const activity=data.exercise && !invalid ? Math.round(n*350/30) : 0;
+  const weather=data.heat ? 500 : 0;
+  const raw=base+activity+weather;
+  return {activity,weather,invalid,total:Math.min(10000,raw),capped:raw>10000};
+}
+function jump(next) {
+  clearTimeout(timer);
+  base=2000; consumed=1250; plus=next>=3; saved=next===4 ? sample() : empty();
+  draft=next===3 ? sample() : {...saved};
+  origin=next===3 ? 4 : 0; dailySource=0; busy=false; failed=false; message='';
+  stage=next;
+  render();
+}
+function row(id,title,copy,action,right=icon('arrow')) {
+  return `<button class="item" data-action="${action}"><span class="icon">${icon(id)}</span>
+    <span class="details"><strong>${title}</strong><small>${copy}</small></span><span class="link">${right}</span></button>`;
+}
+function bottle(percent) {
+  const y=167-percent*1.32;
+  return `<svg class="bottle" viewBox="0 0 100 180" aria-label="${percent}% full">
+    <defs><clipPath id="glass"><path d="M30 24h40v9Q91 39 91 62v88q0 20-20 20H29Q9 170 9 150V62q0-23 21-29Z"/></clipPath></defs>
+    <rect x="27" y="5" width="46" height="16" rx="6" fill="var(--accent)"/>
+    <g clip-path="url(#glass)"><rect width="100" height="180" fill="var(--soft)"/>
+    <path d="M0 ${y}q25 -12 50 0t50 0v160H0Z" fill="var(--accent)"/>
+    <path d="M0 ${y+3}q25 14 50 0t50 0v160H0Z" fill="#4dbbff" opacity=".42"/>
+    <rect x="17" y="48" width="6" height="103" rx="3" fill="white" opacity=".5"/>
+    <path d="M72 61h10m-7 17h7M72 95h10m-7 17h7m-10 17h10" stroke="var(--accent)" stroke-width="2" opacity=".55"/>
+    <text x="51" y="149" text-anchor="middle" font-size="17" font-weight="750" fill="${percent>=25?'var(--on)':'var(--ink)'}">${percent}%</text></g></svg>`;
+}
+function face(percent) {
+  const mood=percent>=100?'Happy':percent>=75?'Almost there':percent>=25?'Okay':'Thirsty';
+  return `<div class="face"><svg viewBox="0 0 32 36"><path d="M16 1Q2 16 2 22a14 14 0 0 0 28 0Q30 16 16 1" fill="var(--accent)"/>
+    <g fill="var(--on)"><circle cx="11" cy="21" r="1.8"/><circle cx="21" cy="21" r="1.8"/></g>
+    <path d="M12 26q4 ${percent<25?-3:percent>=75?6:2} 8 0" stroke="var(--on)" stroke-width="2"/></svg>${mood}</div>`;
+}
+function home(profile) {
+  const {total,activity,weather,capped}=numbers(saved);
+  const percent=consumed>=total?100:Math.min(99,Math.round(consumed/total*100));
+  const breakdown=[activity?'+'+fmt(activity)+' Exercise':'',weather?'+'+fmt(weather)+' Hot weather':''].filter(Boolean).join(' · ');
+  const smart=row(plus?'star':'lock',plus?'Smart Goal · '+fmt(total):'Smart Goal',
+    plus?(breakdown||'No adjustments today')+(capped?' · Capped':''):'Adjust for exercise and heat','smart',plus?'Edit':'Unlock');
+  const [amount,unit]=fmt(consumed).split(' ');
+  const summary=`<div class="row between"><div><small>${consumed?'Monday 14 September':'Tuesday 15 September'}</small><h2>Today</h2></div><span class="tag">4-day streak</span></div>
+    <div class="hero">${bottle(percent)}<div><div class="total">${amount} <b>${unit}</b></div>
+    <button data-action="daily">of <span class="link">${fmt(total)}</span> goal</button>
+    ${face(percent)}<div class="copy">${consumed>=total?'Goal reached':fmt(total-consumed)+' to go'}</div></div></div>
+    <div class="quick"><span>+${fmt(100)}</span><span>+${fmt(250)}</span><span>+${fmt(500)}</span><span>Custom</span></div>
+    ${smart}<h4 style="margin:20px 0 8px">Today’s log</h4>
+    ${!consumed?'<p class="copy">No drinks logged yet today.</p>':[500,500,250].map((v,i)=>`<div class="line"><span class="icon">${icon('drop')}</span><strong class="details">${fmt(v)}</strong><small>${['9:25 AM','8:10 AM','7:15 AM'][i]}</small></div>`).join('')}`;
+  const plan=`<h2>You</h2><div class="card row"><span class="icon">YM</span><div><h4>Yu Ming</h4><small>${plus?'HydroTrack+':'Free plan'}</small></div></div>
+    ${row('drop','Daily hydration goal',fmt(base)+' base goal','daily')}
+    ${row('star','HydroTrack+',plus?'Edit today’s Smart Goal':'Preview Smart Goal','smart')}
+    ${plus?button('Switch to free plan','free','secondary'):''}`;
+  return `<div class="screen">${message && ![1,2,3].includes(stage)?'<div class="saved" role="status" style="margin:0 0 12px">'+message+'</div>':''}${profile?plan:summary}</div>
+    <div class="bar"><button class="${profile?'':'here'}" data-action="home">${icon('drop')}Today</button>
+    <span>${icon('bars')}Insights</span><span class="add">${icon('add')}</span><span>${icon('bell')}Reminders</span>
+    <button class="${profile?'here':''}" data-action="profile">${icon('user')}You</button></div>`;
+}
+
+function toggle(id,title,subtitle,key) {
+  return `<div class="line"><span class="icon">${icon(id)}</span>
+    <div class="details"><strong>${title}</strong><small>${subtitle}</small></div>
+    <button role="switch" aria-label="${title}" aria-checked="${draft[key]}" data-action="${key}"></button></div>`;
+}
+function sheet() {
+  const title=['','Daily goal','Unlock HydroTrack+','Smart Goal'][stage];
+  let content;
+  if(stage===1) {
+    content=`<p class="copy">Your base target stays the same when you add an adjustment for today.</p>
+      <label class="field">Base goal<input id="base" inputmode="decimal" value="${oz?(base/29.5735).toFixed(2):base}">${oz?'oz':'ml'}</label>
+      <div class="error" id="baseError" role="alert" hidden>Enter a goal between ${fmt(500)} and ${fmt(10000)}.</div>
+      ${row(plus?'star':'lock','Smart Goal','Adjust for exercise and heat','smart')}
+      ${button('Save goal','save')}`;
+  } else if(stage===2) {
+    content=`<p class="copy">Adjust your target for a workout or a hot day. Your base goal stays the same.</p>
+      <div class="card">
+      <div class="line"><span class="icon">${icon('run')}</span><div class="details"><strong>Exercise</strong><small>+${fmt(350)} per 30 minutes</small></div></div>
+      <div class="line"><span class="icon">${icon('sun')}</span><div class="details"><strong>Hot weather</strong><small>+${fmt(500)} for today</small></div></div></div>
+      <p class="copy">Simulated unlock. No payment is taken.</p>
+      ${failed?'<div class="error" role="alert">Upgrade failed. Please try again.</div>':''}
+      ${button(busy?'Unlocking…':failed?'Retry unlock':'Unlock HydroTrack+','unlock')}
+      ${button('Not now','cancel','secondary')}`;
+  } else {
+    content=`<p class="copy">Adjust today’s target. Your base goal is ${fmt(base)}.</p>
+      <div class="preview" aria-live="polite"><strong>Today’s goal</strong><div class="row between">
+        <span class="result" id="total"></span><span class="delta" id="delta"></span>
+      </div><div id="cap" hidden>Maximum goal reached</div></div>
+      <div class="card">${toggle('run','Exercise','+'+fmt(350)+' per 30 min','exercise')}
+      ${draft.exercise?`<label class="field">Duration<input inputmode="numeric" id="minutes" aria-describedby="durationError" value="${escape(draft.minutes)}">min</label>
+        <div id="durationError" class="error" role="alert" hidden>Enter a duration above 0.</div>`:''}
+      <div class="rule">${toggle('sun','Hot weather','+'+fmt(500)+' for today','heat')}</div></div>
+      <p class="copy">Adjustments reset at midnight. Your base goal won’t change.</p>
+      <div class="warning" id="high" hidden>Over ${fmt(4000)} a day is a lot of water. Drinking too much can be harmful, so check with a doctor if you’re unsure.</div>
+      ${button('Apply','apply')}${button('Cancel','cancel','secondary')}`;
+  }
+  return `<div class="scrim"><div class="sheet" role="dialog" aria-labelledby="sheet-title">
+    <div class="handle"></div><div class="row between"><h2 id="sheet-title">${title}</h2>
+      <button class="close" data-action="cancel" aria-label="Close">${icon('close')}</button>
+    </div>${stage===3 && message?'<div class="saved" role="status">'+message+'</div>':''}${content}</div></div>`;
+}
+function preview() {
+  const v=numbers(draft);
+  $('total').textContent=v.invalid?'—':fmt(v.total);
+  $('delta').textContent=v.invalid?'Check duration':'+'+fmt(v.total-base);
+  $('high').hidden=v.invalid || v.total<=4000;
+  $('cap').hidden=v.invalid || !v.capped;
+  if($('minutes')) {
+    $('minutes').setAttribute('aria-invalid',String(v.invalid));
+    $('durationError').hidden=!v.invalid;
+  }
+}
+function render() {
+  const modal=stage>=1 && stage<=3;
+  $('phone').classList.toggle('dark',dark);
+  $('screen').innerHTML='<div style="display:contents" '+(modal?'inert':'')+'>'+home(stage===5 || (modal && origin===5))+'</div>'+(modal?sheet():'');
+  $('nav').innerHTML=steps.map(([name],i)=>`<button data-jump="${i}" aria-current="${i===stage}"><span>0${i+1}</span>${name}${icon('arrow')}</button>`).join('');
+  $('step').textContent='State 0'+(stage+1)+' / 06';
+  $('title').textContent=steps[stage][1];
+  $('note').textContent=steps[stage][2];
+  $('tip').textContent=stage===3?'Test validation or preview a target above the daily limit.':'Compare entry points and see how the goal resets at midnight.';
+  const examples=stage===3 ? [['Zero minutes','zero'],['Above '+fmt(4000),'high'],[fmt(10000)+' cap','cap']] :
+    [['Daily goal','daily'],['Retry upgrade','retry'],['Next day','tomorrow']];
+  $('cases').innerHTML=examples.map(([title,id])=>button(title,id,'')).join('');
+  for(const [id,labels,index] of [['theme',['Light','Dark'],+dark],['units',['ml','oz'],+oz]]) {
+    $(id).innerHTML=labels.map((label,i)=>`<button data-action="${id}${i}" aria-pressed="${index===i}">${label}</button>`).join('');
+  }
+  if(stage===3) preview();
+  if(busy) document.querySelectorAll('.sheet button').forEach(b=>b.disabled=true);
+}
+function act(action) {
+  if(busy) return;
+  message='';
+  switch(action) {
+    case 'reset': dark=oz=false; jump(0); return;
+    case 'theme0': case 'theme1': dark=action==='theme1';break;
+    case 'units0': case 'units1': oz=action==='units1';break;
+    case 'home': stage=plus?4:0;break;
+    case 'profile': stage=5;break;
+    case 'daily': dailySource=stage===5?5:plus?4:0;stage=1;break;
+    case 'save': {
+      const raw=$('base').value.trim();
+      const ml=Math.round(Number(raw)*(oz?29.5735:1));
+      if(!(oz?/^\d+(\.\d{1,2})?$/:/^\d+$/).test(raw) || ml<500 || ml>10000) {
+        $('baseError').hidden=false;return;
+      }
+      base=ml;stage=plus?4:0;message='Base goal saved';break;
+    }
+    case 'smart':
+      origin=stage;
+      draft={...saved};
+      stage=plus?3:2;
+      failed=false;break;
+    case 'cancel':
+      stage=stage===1 ? dailySource : origin;
+      break;
+    case 'retry': jump(2);failed=true;break;
+    case 'unlock':
+      busy=true;render();
+      timer=setTimeout(()=>{
+        busy=false;
+        if(!failed) failed=true;
+        else {
+          plus=true;message='HydroTrack+ unlocked';
+          stage=origin===1?3:origin===5?5:4;
+        }
+        render();
+      },450);
+      return;
+    case 'exercise': case 'heat': draft[action]=!draft[action];break;
+    case 'zero': draft={...sample(),minutes:'0'};break;
+    case 'high': draft={...sample(),minutes:'150'};break;
+    case 'cap': draft={...sample(),minutes:'700'};break;
+    case 'apply': {
+      const v=numbers(draft);
+      if(v.invalid){$('minutes').focus();return;}
+      saved={...draft};stage=4;
+      message='Today’s goal: '+fmt(v.total)+(v.total>4000?' · That’s above '+fmt(4000)+', take care.':'');
+      break;
+    }
+    case 'free': plus=false;saved=empty();message='Switched to the free plan';break;
+    case 'tomorrow': consumed=0;saved=empty();stage=plus?4:0;message='Next day · Adjustments reset';break;
+  }
+  render();
+}
+document.addEventListener('click',event=>{
+  const control=event.target.closest('button');
+  if(!control) return;
+  if(control.hasAttribute('data-jump')) jump(+control.dataset.jump);
+  else act(control.dataset.action);
+});
+document.addEventListener('input',event=>{
+  if(event.target.id==='minutes'){draft.minutes=event.target.value;preview();}
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && stage>=1 && stage<=3) act('cancel');
+  if(event.key==='Enter' && event.target.id==='minutes') act('apply');
+});
+jump(3);
+</script>
+</body>
+</html>

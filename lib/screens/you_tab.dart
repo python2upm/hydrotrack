@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../widgets/badge_ring_item.dart';
 import '../widgets/safety_notice.dart';
 import '../models/hydro_enums.dart';
@@ -14,7 +15,6 @@ class YouTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<HydroViewModel>();
     final primary = Theme.of(context).colorScheme.primary;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
 
     final initials = state.displayName
         .trim()
@@ -33,17 +33,13 @@ class YouTab extends StatelessWidget {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        padding: AppLayout.screen,
         children: [
           // Header
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'You',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
+              Text('You', style: Theme.of(context).textTheme.headlineSmall),
               IconButton(
                 onPressed: () => _showEditProfileSheet(context, state),
                 icon: const Icon(Icons.edit_outlined),
@@ -55,12 +51,8 @@ class YouTab extends StatelessWidget {
 
           // Profile Identity Card
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
+            padding: AppLayout.cardPadding,
+            decoration: AppLayout.card(context),
             child: Row(
               children: [
                 CircleAvatar(
@@ -120,7 +112,7 @@ class YouTab extends StatelessWidget {
                         '@${state.username}',
                         style: TextStyle(
                           fontSize: 13,
-                          color: onSurface.withValues(alpha: 0.6),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -141,7 +133,7 @@ class YouTab extends StatelessWidget {
                       'Streak',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: onSurface.withValues(alpha: 0.6),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -150,21 +142,17 @@ class YouTab extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
+          AppLayout.sectionGap,
 
           // Daily Hydration Goal Card
-          const Text(
+          Text(
             'Daily hydration goal',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 10),
+          AppLayout.labelGap,
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
+            padding: AppLayout.cardPadding,
+            decoration: AppLayout.card(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -196,7 +184,9 @@ class YouTab extends StatelessWidget {
                                 : 'Standard daily target',
                             style: TextStyle(
                               fontSize: 12,
-                              color: onSurface.withValues(alpha: 0.6),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -221,21 +211,14 @@ class YouTab extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
+          AppLayout.sectionGap,
 
           // Achievements (3 Badge Rings)
-          const Text(
-            'Achievements',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
+          Text('Achievements', style: Theme.of(context).textTheme.titleMedium),
+          AppLayout.labelGap,
           Container(
             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
+            decoration: AppLayout.card(context),
             child: Row(
               children: [
                 Expanded(
@@ -244,7 +227,7 @@ class YouTab extends StatelessWidget {
                     title: '7-Day Flow',
                     subtitle: '${state.effectiveCurrentStreak}/7 days',
                     progress: streakProgress,
-                    accent: const Color(0xFFF97316),
+                    accent: Theme.of(context).colorScheme.warning,
                   ),
                 ),
                 Expanded(
@@ -253,7 +236,7 @@ class YouTab extends StatelessWidget {
                     title: 'Early Sipper',
                     subtitle: '$earlyBirdCount/10 before 6p',
                     progress: earlyBirdProgress,
-                    accent: const Color(0xFFEAB308),
+                    accent: Theme.of(context).colorScheme.success,
                   ),
                 ),
                 Expanded(
@@ -269,11 +252,11 @@ class YouTab extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
+          AppLayout.sectionGap,
 
           // HydroTrack+ Smart Goal Card
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: AppLayout.cardPadding,
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
@@ -283,7 +266,7 @@ class YouTab extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: AppLayout.cardRadius,
               border: Border.all(color: primary.withValues(alpha: 0.35)),
             ),
             child: Row(
@@ -309,8 +292,8 @@ class YouTab extends StatelessWidget {
                             ? 'Adjust workout & hot-weather hydration boosts anytime.'
                             : 'Dynamic Smart Goals for workouts & hot weather.',
                         style: TextStyle(
-                          fontSize: 12.5,
-                          color: onSurface.withValues(alpha: 0.72),
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -330,40 +313,39 @@ class YouTab extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
+          AppLayout.sectionGap,
 
           // Preferences
-          const Text(
-            'Preferences',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
+          Text('Preferences', style: Theme.of(context).textTheme.titleMedium),
+          AppLayout.labelGap,
           Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
+            padding: AppLayout.cardPadding,
+            decoration: AppLayout.card(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Volume unit',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    SegmentedButton<WaterUnit>(
-                      segments: const [
-                        ButtonSegment(value: WaterUnit.ml, label: Text('ml')),
-                        ButtonSegment(value: WaterUnit.oz, label: Text('oz')),
-                      ],
-                      selected: {state.unit},
-                      onSelectionChanged: (s) => state.setUnit(s.first),
-                    ),
-                  ],
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      const Text(
+                        'Volume unit',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      SegmentedButton<WaterUnit>(
+                        segments: const [
+                          ButtonSegment(value: WaterUnit.ml, label: Text('ml')),
+                          ButtonSegment(value: WaterUnit.oz, label: Text('oz')),
+                        ],
+                        selected: {state.unit},
+                        onSelectionChanged: (s) => state.setUnit(s.first),
+                      ),
+                    ],
+                  ),
                 ),
                 const Divider(height: 24),
                 const Text(
@@ -374,6 +356,7 @@ class YouTab extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: SegmentedButton<AppThemeSetting>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: AppThemeSetting.auto,
@@ -404,13 +387,14 @@ class YouTab extends StatelessWidget {
             icon: const Icon(Icons.logout_rounded, size: 18),
             label: const Text('Sign Out'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFEF4444),
+              foregroundColor: Theme.of(context).colorScheme.error,
               side: BorderSide(
-                color: const Color(0xFFEF4444).withValues(alpha: 0.45),
+                color: Theme.of(context).colorScheme.error
+                    .withValues(alpha: 0.45),
               ),
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppLayout.controlRadius,
               ),
             ),
           ),
@@ -423,9 +407,6 @@ class YouTab extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (_) => _GoalEditorSheet(viewModel: state),
     );
   }
@@ -437,34 +418,21 @@ class YouTab extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
+        return SingleChildScrollView(
+          padding: AppLayout.sheetPadding(ctx),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Edit profile',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: nameCtrl,
-                decoration: InputDecoration(
-                  labelText: 'Display name',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+                decoration: InputDecoration(labelText: 'Display name'),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -472,9 +440,6 @@ class YouTab extends StatelessWidget {
                 decoration: InputDecoration(
                   labelText: 'Username',
                   prefixText: '@',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -564,9 +529,9 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'Set daily base goal',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 20),
             Row(
@@ -596,9 +561,6 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
                       suffixText: state.unit.name,
                       errorText: _showErrors ? draft.error : null,
                       errorMaxLines: 3,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
                     ),
                     onChanged: (_) => setState(() {}),
                     onSubmitted: (_) => _save(),

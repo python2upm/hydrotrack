@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 
 void showPlusModal(BuildContext context) {
@@ -12,14 +13,11 @@ void showPlusModal(BuildContext context) {
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setModalState) {
           final primary = Theme.of(ctx).colorScheme.primary;
-          final onSurface = Theme.of(ctx).colorScheme.onSurface;
+          final muted = Theme.of(ctx).colorScheme.onSurfaceVariant;
 
           int previewBonusMl = 0;
           if (draftExercise) {
@@ -29,17 +27,12 @@ void showPlusModal(BuildContext context) {
             previewBonusMl += 500;
           }
           final previewTotalMl = (state.baseGoalMl + previewBonusMl).clamp(
-            500,
-            10000,
+            HydroViewModel.minGoalMl,
+            HydroViewModel.maxGoalMl,
           );
 
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              20,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 24,
-            ),
+          return SingleChildScrollView(
+            padding: AppLayout.sheetPadding(ctx),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,19 +56,13 @@ void showPlusModal(BuildContext context) {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'HydroTrack+ Smart Goal',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: Theme.of(ctx).textTheme.titleLarge,
                           ),
                           Text(
                             'Adapts your daily target to workouts and heat',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: onSurface.withValues(alpha: 0.65),
-                            ),
+                            style: TextStyle(fontSize: 13, color: muted),
                           ),
                         ],
                       ),
@@ -86,14 +73,17 @@ void showPlusModal(BuildContext context) {
 
                 // Live Preview Banner
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: AppLayout.cardPadding,
                   decoration: BoxDecoration(
                     color: primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: primary.withValues(alpha: 0.3)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +93,7 @@ void showPlusModal(BuildContext context) {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: onSurface.withValues(alpha: 0.7),
+                              color: muted,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -117,7 +107,7 @@ void showPlusModal(BuildContext context) {
                           ),
                         ],
                       ),
-                      if (previewBonusMl > 0)
+                      if (previewTotalMl > state.baseGoalMl)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -128,9 +118,9 @@ void showPlusModal(BuildContext context) {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '+${state.formatVolume(previewBonusMl)} boost',
-                            style: const TextStyle(
-                              color: Colors.white,
+                            '+${state.formatVolume(previewTotalMl - state.baseGoalMl)} boost',
+                            style: TextStyle(
+                              color: Theme.of(ctx).colorScheme.onPrimary,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -139,14 +129,17 @@ void showPlusModal(BuildContext context) {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
 
                 // Workout Toggle & Duration
-                Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(ctx).cardColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Theme.of(ctx).dividerColor),
+                Material(
+                  color: Theme.of(ctx).colorScheme.surface,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppLayout.cardRadius,
+                    side: BorderSide(
+                      color: Theme.of(ctx).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -155,7 +148,9 @@ void showPlusModal(BuildContext context) {
                           'Workout activity',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: const Text('Adds ~350 ml per 30 min'),
+                        subtitle: Text(
+                          'Adds ${state.formatVolume(350)} per 30 min',
+                        ),
                         value: draftExercise,
                         onChanged: (v) =>
                             setModalState(() => draftExercise = v),
@@ -204,7 +199,7 @@ void showPlusModal(BuildContext context) {
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
+                AppLayout.sectionGap,
 
                 FilledButton(
                   onPressed: () {
@@ -218,20 +213,11 @@ void showPlusModal(BuildContext context) {
                     );
                     Navigator.pop(ctx);
                   },
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                   child: Text(
                     state.isPlusUnlocked
                         ? 'Apply Smart Goal'
                         : 'Unlock HydroTrack+ & Apply',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    textAlign: TextAlign.center,
                   ),
                 ),
               ],

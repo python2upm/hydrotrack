@@ -8,19 +8,17 @@ import 'package:provider/provider.dart';
 
 import '../viewmodels/hydro_viewmodel.dart';
 
-/// Wireframe colours used only by the daily progress section.
 class _Tokens {
   final Color accent, accent2, muted, surface, background;
 
-  _Tokens.of(BuildContext context)
-    : this._(context, Theme.of(context).brightness == Brightness.dark);
+  _Tokens.of(BuildContext context) : this._(Theme.of(context).colorScheme);
 
-  _Tokens._(BuildContext context, bool dark)
-    : accent = Theme.of(context).colorScheme.primary,
-      accent2 = dark ? const Color(0xFF6E9BFF) : const Color(0xFF4C86FF),
-      muted = dark ? const Color(0xFF8B93A1) : const Color(0xFF6B7380),
-      surface = dark ? const Color(0xFF161B25) : const Color(0xFFF4F6FA),
-      background = dark ? const Color(0xFF0C0F16) : Colors.white;
+  _Tokens._(ColorScheme scheme)
+    : accent = scheme.primary,
+      accent2 = Color.lerp(scheme.primary, scheme.surface, .25)!,
+      muted = scheme.onSurfaceVariant,
+      surface = scheme.surfaceContainer,
+      background = scheme.surface;
 }
 
 const _moodNames = ['Thirsty', 'Okay', 'Almost there', 'Happy'];
@@ -231,7 +229,7 @@ class _DailyProgressHeroState extends State<DailyProgressHero> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
                   children: [
                     Text('of ', style: mutedStyle),
                     // The goal editor lives on the You tab.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 import '../widgets/add_water_sheet.dart';
 import '../widgets/daily_progress_hero.dart';
@@ -61,32 +62,20 @@ class _TodayTabState extends State<TodayTab> {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: AppLayout.screen,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          Text(
+            _formatHeaderDate(DateTime.now()),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _formatHeaderDate(DateTime.now()),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Today',
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
+              Text('Today', style: Theme.of(context).textTheme.headlineSmall),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -106,12 +95,11 @@ class _TodayTabState extends State<TodayTab> {
                       color: primary,
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      '${vm.effectiveCurrentStreak}-day streak · best ${vm.longestStreak}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: primary,
+                    Flexible(
+                      child: Text(
+                        '${vm.effectiveCurrentStreak}-day streak · best ${vm.longestStreak}',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: primary),
                       ),
                     ),
                   ],
@@ -121,37 +109,37 @@ class _TodayTabState extends State<TodayTab> {
           ),
           const SizedBox(height: 6),
           const DailyProgressHero(),
-          Row(
-            children: [
-              Expanded(
-                child: QuickAddPill(
-                  label: '+${vm.formatVolume(100)}',
-                  onTap: () => vm.addDrink(100, source: 'quick'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: QuickAddPill(
-                  label: '+${vm.formatVolume(250)}',
-                  onTap: () => vm.addDrink(250, source: 'quick'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: QuickAddPill(
-                  label: '+${vm.formatVolume(500)}',
-                  onTap: () => vm.addDrink(500, source: 'quick'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: QuickAddPill(
-                  label: 'Custom',
-                  highlighted: true,
-                  onTap: () => showAddWaterSheet(context),
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final columns =
+                  bounds.maxWidth >=
+                      MediaQuery.textScalerOf(context).scale(14) * 24
+                  ? 4
+                  : 2;
+              final cellWidth = (bounds.maxWidth - (columns - 1) * 8) / columns;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final ml in [100, 250, 500])
+                    SizedBox(
+                      width: cellWidth,
+                      child: QuickAddPill(
+                        label: '+${vm.formatVolume(ml)}',
+                        onTap: () => vm.addDrink(ml, source: 'quick'),
+                      ),
+                    ),
+                  SizedBox(
+                    width: cellWidth,
+                    child: QuickAddPill(
+                      label: 'Custom',
+                      highlighted: true,
+                      onTap: () => showAddWaterSheet(context),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
           Row(
@@ -159,7 +147,7 @@ class _TodayTabState extends State<TodayTab> {
               Icon(
                 Icons.local_fire_department_outlined,
                 size: 16,
-                color: onSurface.withValues(alpha: 0.6),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -168,24 +156,20 @@ class _TodayTabState extends State<TodayTab> {
                       ? 'Streak at risk. Reach today\'s goal to make it ${vm.currentStreak + 1} days.'
                       : 'Streak extended! You\'re on a ${vm.effectiveCurrentStreak}-day roll.',
                   style: TextStyle(
-                    fontSize: 12.5,
-                    color: onSurface.withValues(alpha: 0.65),
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           InkWell(
             onTap: () => showPlusModal(context),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: AppLayout.cardRadius,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Theme.of(context).dividerColor),
-              ),
+              padding: AppLayout.cardPadding,
+              decoration: AppLayout.card(context),
               child: Row(
                 children: [
                   Container(
@@ -202,7 +186,7 @@ class _TodayTabState extends State<TodayTab> {
                       size: 18,
                       color: vm.isPlusUnlocked
                           ? primary
-                          : onSurface.withValues(alpha: 0.65),
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -210,12 +194,9 @@ class _TodayTabState extends State<TodayTab> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Smart Goal',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -224,47 +205,31 @@ class _TodayTabState extends State<TodayTab> {
                               : 'Adjust your target for exercise and heat',
                           style: TextStyle(
                             fontSize: 12,
-                            color: onSurface.withValues(alpha: 0.6),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Text(
-                    vm.isPlusUnlocked ? 'Edit' : 'Try HydroTrack+',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: primary,
-                    ),
-                  ),
+                  Icon(Icons.chevron_right_rounded, color: primary),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 18),
-          Text(
-            'Today\'s log',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: onSurface.withValues(alpha: 0.8),
-            ),
-          ),
+          AppLayout.sectionGap,
+          Text('Today\'s log', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           if (vm.todayEntries.isEmpty)
             Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Theme.of(context).dividerColor),
-              ),
+              padding: AppLayout.cardPadding,
+              decoration: AppLayout.card(context),
               child: Text(
                 'No drinks logged yet today. Hold the bottle or tap a quick-add button above.',
                 style: TextStyle(
                   fontSize: 13,
-                  color: onSurface.withValues(alpha: 0.6),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             )
@@ -308,8 +273,10 @@ class _TodayTabState extends State<TodayTab> {
                                 Text(
                                   _formatTime(entry.timestamp),
                                   style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: onSurface.withValues(alpha: 0.55),
+                                    fontSize: 13,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
                                 ),
                               ],

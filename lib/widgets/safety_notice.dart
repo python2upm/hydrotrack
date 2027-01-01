@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 class SafetyNotice extends StatelessWidget {
   final bool isLow;
 
@@ -7,7 +9,7 @@ class SafetyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const warningColor = Color(0xFFD97706);
+    final warningColor = Theme.of(context).colorScheme.warning;
     final message = isLow
         ? 'Goals below 1,000 ml may be too low for most adults unless advised by a doctor.'
         : 'Goals above 4,500 ml are unusually high and may risk overhydration.';
@@ -22,16 +24,12 @@ class SafetyNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.warning_amber_rounded,
-            size: 18,
-            color: warningColor,
-          ),
+          Icon(Icons.warning_amber_rounded, size: 18, color: warningColor),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 height: 1.35,
                 fontWeight: FontWeight.w600,
