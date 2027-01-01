@@ -53,7 +53,7 @@ class _UndoToastOverlayState extends State<UndoToastOverlay> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
+            color: Theme.of(context).colorScheme.inverseSurface,
             borderRadius: BorderRadius.circular(999),
             boxShadow: [
               BoxShadow(
@@ -69,8 +69,8 @@ class _UndoToastOverlayState extends State<UndoToastOverlay> {
               Expanded(
                 child: Text(
                   state.toastMessage ?? '',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onInverseSurface,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                   ),
@@ -84,12 +84,12 @@ class _UndoToastOverlayState extends State<UndoToastOverlay> {
                     state.clearToast();
                     undo?.call();
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.only(left: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 12),
                     child: Text(
                       'Undo',
                       style: TextStyle(
-                        color: Color(0xFF60A5FA),
+                        color: Theme.of(context).colorScheme.inversePrimary,
                         fontWeight: FontWeight.w700,
                         fontSize: 14,
                       ),

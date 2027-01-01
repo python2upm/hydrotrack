@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../services/notification_service.dart';
 import '../models/hydro_enums.dart';
 import '../viewmodels/hydro_viewmodel.dart';
@@ -86,7 +87,7 @@ class RemindersTab extends StatelessWidget {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        padding: AppLayout.screen,
         children: [
           // Header + Test Check-in & Test Alert Buttons
           Wrap(
@@ -95,8 +96,7 @@ class RemindersTab extends StatelessWidget {
             children: [
               Text(
                 'Reminders',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
               if (isAndroid)
                 Wrap(
@@ -110,7 +110,7 @@ class RemindersTab extends StatelessWidget {
                           vertical: 8,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppLayout.controlRadius,
                         ),
                       ),
                       child: const Text(
@@ -126,7 +126,7 @@ class RemindersTab extends StatelessWidget {
                           vertical: 8,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppLayout.controlRadius,
                         ),
                       ),
                       child: const Text(
@@ -139,30 +139,32 @@ class RemindersTab extends StatelessWidget {
             ],
           ),
 
-          const SizedBox(height: 14),
+          AppLayout.sectionGap,
 
           // Android Notification Permission Banner
           if (isAndroid && !state.notificationPermissionGranted)
             Container(
               margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(14),
+              padding: AppLayout.cardPadding,
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(18),
+                color: Theme.of(context).colorScheme.warning
+                    .withValues(alpha: 0.14),
+                borderRadius: AppLayout.cardRadius,
                 border: Border.all(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                  color: Theme.of(context).colorScheme.warning
+                      .withValues(alpha: 0.4),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.notifications_active_outlined,
-                    color: Color(0xFFD97706),
+                    color: Theme.of(context).colorScheme.warning,
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Text(
-                      'Enable Android notifications so HydroTrack can nudge you on time.',
+                      'Allow notifications to receive reminders.',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -183,7 +185,7 @@ class RemindersTab extends StatelessWidget {
                         vertical: 8,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: AppLayout.controlRadius,
                       ),
                     ),
                     child: const Text('Allow'),
@@ -194,19 +196,15 @@ class RemindersTab extends StatelessWidget {
 
           // Next Reminder Hero Card
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
+            padding: AppLayout.cardPadding,
+            decoration: AppLayout.card(context),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
                     color: primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: AppLayout.controlRadius,
                   ),
                   child: Icon(Icons.schedule_rounded, color: primary, size: 24),
                 ),
@@ -218,10 +216,9 @@ class RemindersTab extends StatelessWidget {
                       Text(
                         'Next reminder',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurface
-                              .withValues(alpha: 0.6),
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -233,30 +230,27 @@ class RemindersTab extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
+          AppLayout.sectionGap,
 
           // Schedule Mode Selector
-          const Text(
-            'Schedule mode',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
+          Text('Schedule mode', style: Theme.of(context).textTheme.titleMedium),
+          AppLayout.labelGap,
           Row(
             children: [
               Expanded(
                 child: _ModeCard(
                   title: 'Every few hours',
-                  subtitle: 'Steady interval',
+                  subtitle: 'Repeating',
                   icon: Icons.autorenew_rounded,
                   selected: state.reminderMode == ReminderMode.interval,
                   onTap: () => state.setReminderMode(ReminderMode.interval),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: _ModeCard(
                   title: 'Set times',
-                  subtitle: 'Exact daily list',
+                  subtitle: 'Daily list',
                   icon: Icons.alarm_rounded,
                   selected: state.reminderMode == ReminderMode.customTimes,
                   onTap: () => state.setReminderMode(ReminderMode.customTimes),
@@ -270,12 +264,8 @@ class RemindersTab extends StatelessWidget {
           // Mode-Specific Panel
           if (state.reminderMode == ReminderMode.interval)
             Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Theme.of(context).dividerColor),
-              ),
+              padding: AppLayout.cardPadding,
+              decoration: AppLayout.card(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -300,12 +290,8 @@ class RemindersTab extends StatelessWidget {
             )
           else
             Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Theme.of(context).dividerColor),
-              ),
+              padding: AppLayout.cardPadding,
+              decoration: AppLayout.card(context),
               child: Column(
                 children: [
                   Wrap(
@@ -414,21 +400,14 @@ class RemindersTab extends StatelessWidget {
               ),
             ),
 
-          const SizedBox(height: 18),
+          AppLayout.sectionGap,
 
           // Active Hours (Quiet Hours Window)
-          const Text(
-            'Active hours',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
+          Text('Active hours', style: Theme.of(context).textTheme.titleMedium),
+          AppLayout.labelGap,
           Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
+            padding: AppLayout.cardPadding,
+            decoration: AppLayout.card(context),
             child: Row(
               children: [
                 Expanded(
@@ -471,19 +450,19 @@ class RemindersTab extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
+          AppLayout.sectionGap,
 
           // Alert Behavior Switches
-          const Text(
+          Text(
             'Alert preferences',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 10),
+          AppLayout.labelGap,
           Material(
             color: Theme.of(context).cardColor,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: AppLayout.cardRadius,
               side: BorderSide(color: Theme.of(context).dividerColor),
             ),
             child: Column(
@@ -592,14 +571,14 @@ class _ModeCard extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: AppLayout.cardRadius,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: AppLayout.cardPadding,
         decoration: BoxDecoration(
           color: selected
               ? primary.withValues(alpha: 0.1)
               : Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppLayout.cardRadius,
           border: Border.all(
             color: selected ? primary : Theme.of(context).dividerColor,
             width: selected ? 1.8 : 1,
@@ -614,7 +593,7 @@ class _ModeCard extends StatelessWidget {
               title,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                fontSize: 13.5,
+                fontSize: 14,
                 color: selected ? primary : null,
               ),
             ),
@@ -622,9 +601,8 @@ class _ModeCard extends StatelessWidget {
             Text(
               subtitle,
               style: TextStyle(
-                fontSize: 11.5,
-                color: Theme.of(context).colorScheme.onSurface
-                    .withValues(alpha: 0.6),
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -649,11 +627,11 @@ class _TimeBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: AppLayout.controlRadius,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppLayout.controlRadius,
           border: Border.all(color: Theme.of(context).dividerColor),
         ),
         child: Column(
@@ -663,8 +641,7 @@ class _TimeBox extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurface
-                    .withValues(alpha: 0.6),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 3),

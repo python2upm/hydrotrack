@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 class QuickAddPill extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
@@ -17,14 +19,15 @@ class QuickAddPill extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: AppLayout.controlRadius,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
         decoration: BoxDecoration(
           color: highlighted
-              ? primary.withValues(alpha: 0.18)
+              ? Theme.of(context).colorScheme.primaryContainer
               : Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: AppLayout.controlRadius,
           border: Border.all(
             color: highlighted
                 ? primary.withValues(alpha: 0.35)
@@ -34,13 +37,10 @@ class QuickAddPill extends StatelessWidget {
         alignment: Alignment.center,
         child: Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
             color: highlighted
-                ? primary
+                ? Theme.of(context).colorScheme.onPrimaryContainer
                 : Theme.of(context).colorScheme.onSurface,
           ),
         ),

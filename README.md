@@ -65,6 +65,8 @@ Many people do not drink enough water because they are busy, forget, or find tra
 
 ## 📱 Screens
 
+See the [Smart Goal wireframe and core screen designs](docs/design/README.md) for the interactive preview, Flutter screenshots and shared styles.
+
 The app has six screens with consistent navigation:
 
 | Screen | Purpose |

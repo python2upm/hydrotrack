@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../models/hydro_enums.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 
@@ -9,10 +10,6 @@ Future<void> showAddWaterSheet(BuildContext context, {String? source}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (_) => _AddWaterSheetContent(source: source),
   );
 }
@@ -51,22 +48,14 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
     final state = context.watch<HydroViewModel>();
     final presetsMl = [100, 250, 350, 500, 750];
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
+    return SingleChildScrollView(
+      padding: AppLayout.sheetPadding(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Add water',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 14),
+          Text('Add water', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -92,24 +81,12 @@ class _AddWaterSheetContentState extends State<_AddWaterSheetContent> {
                         ? 'Custom amount (ml)'
                         : 'Custom amount (oz)',
                     errorText: _error,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               FilledButton(
                 onPressed: () => _submitCustom(state),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 16,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
                 child: const Text('Add'),
               ),
             ],

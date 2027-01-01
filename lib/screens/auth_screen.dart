@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../viewmodels/hydro_viewmodel.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -37,13 +38,12 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            padding: AppLayout.screen,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
@@ -73,18 +73,17 @@ class _AuthScreenState extends State<AuthScreen> {
                           ? 'Create your account'
                           : 'Welcome to HydroTrack',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 6),
                     Text(
                       _isSignUp
-                          ? 'Sync your daily hydration goals, streaks, and smart reminders.'
-                          : 'Sign in to sync your hydration streaks and custom goals.',
+                          ? 'Set a daily goal and personalize your reminders.'
+                          : 'Sign in to track your water and see today’s progress.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: onSurface.withValues(alpha: 0.65),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 28),
@@ -96,15 +95,12 @@ class _AuthScreenState extends State<AuthScreen> {
                         decoration: InputDecoration(
                           labelText: 'Display name',
                           prefixIcon: const Icon(Icons.person_outline_rounded),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty)
                             ? 'Enter your name'
                             : null,
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                     ],
 
                     TextFormField(
@@ -113,16 +109,13 @@ class _AuthScreenState extends State<AuthScreen> {
                       decoration: InputDecoration(
                         labelText: 'Email or username',
                         prefixIcon: const Icon(Icons.alternate_email_rounded),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
                       ),
                       validator: (v) =>
                           HydroViewModel.accountHandle(v ?? '').isEmpty
                           ? 'Enter your email or username'
                           : null,
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
 
                     TextFormField(
                       controller: _passwordCtrl,
@@ -131,6 +124,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         labelText: 'Password',
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? 'Show password'
+                              : 'Hide password',
                           onPressed: () => setState(
                             () => _obscurePassword = !_obscurePassword,
                           ),
@@ -139,9 +135,6 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
                           ),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
                         ),
                       ),
                       validator: (v) => (v == null || v.length < 4)
@@ -152,21 +145,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
                     FilledButton(
                       onPressed: _submit,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      child: Text(
-                        _isSignUp ? 'Create Account' : 'Sign In',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      child: Text(_isSignUp ? 'Create Account' : 'Sign In'),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
 
                     TextButton(
                       onPressed: () => setState(() => _isSignUp = !_isSignUp),

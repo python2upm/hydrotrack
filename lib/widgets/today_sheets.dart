@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../theme/app_theme.dart';
 import '../models/drink_entry.dart';
 import '../models/hydro_enums.dart';
 import '../viewmodels/hydro_viewmodel.dart';
@@ -10,10 +11,6 @@ Future<void> showEditDrinkSheet(BuildContext context, DrinkEntry entry) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (_) => _EditDrinkSheet(entry: entry),
   );
 }
@@ -51,21 +48,13 @@ class _EditDrinkSheetState extends State<_EditDrinkSheet> {
   Widget build(BuildContext context) {
     final state = context.watch<HydroViewModel>();
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
+    return SingleChildScrollView(
+      padding: AppLayout.sheetPadding(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Edit drink',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-          ),
+          Text('Edit drink', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
           TextField(
             controller: _amountCtrl,
@@ -75,9 +64,6 @@ class _EditDrinkSheetState extends State<_EditDrinkSheet> {
                   ? 'Amount (ml)'
                   : 'Amount (oz)',
               errorText: _error,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -112,15 +98,10 @@ class _EditDrinkSheetState extends State<_EditDrinkSheet> {
                   Navigator.pop(context);
                   state.deleteDrinkWithUndo(widget.entry);
                 },
-                icon: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: Colors.red,
-                ),
-                label: const Text(
-                  'Delete',
-                  style: TextStyle(color: Colors.red),
-                ),
+                icon: const Icon(Icons.delete_outline_rounded),
+                label: const Text('Delete'),
                 style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 14,
@@ -174,17 +155,14 @@ class _EditDrinkSheetState extends State<_EditDrinkSheet> {
 Future<void> showPlusUpsellSheet(BuildContext context) {
   return showModalBottomSheet(
     context: context,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    isScrollControlled: true,
     builder: (ctx) {
       bool simulatedFirstError = false;
       return StatefulBuilder(
         builder: (context, setState) {
           final state = context.watch<HydroViewModel>();
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+          return SingleChildScrollView(
+            padding: AppLayout.sheetPadding(context),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,11 +174,10 @@ Future<void> showPlusUpsellSheet(BuildContext context) {
                       color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(width: 8),
-                    const Text(
-                      'HydroTrack+ Smart Goal',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Text(
+                        'HydroTrack+ Smart Goal',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                   ],
@@ -215,12 +192,16 @@ Future<void> showPlusUpsellSheet(BuildContext context) {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.12),
+                      color: Theme.of(ctx).colorScheme.error
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Connection hiccup during trial activation. Tap again to retry.',
-                      style: TextStyle(color: Colors.red, fontSize: 13),
+                      style: TextStyle(
+                        color: Theme.of(ctx).colorScheme.error,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -263,10 +244,6 @@ Future<void> showSmartGoalSheet(BuildContext context) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).cardColor,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (_) => const _SmartGoalSheet(),
   );
 }
@@ -300,15 +277,15 @@ class _SmartGoalSheetState extends State<_SmartGoalSheet> {
     if (_hotWeather) previewBonus += 500;
     final previewGoal = (state.baseGoalMl + previewBonus).clamp(500, 10000);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+    return SingleChildScrollView(
+      padding: AppLayout.sheetPadding(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Smart Goal adjustments',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
           Text(

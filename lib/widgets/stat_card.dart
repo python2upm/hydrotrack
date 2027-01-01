@@ -1,48 +1,49 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 class StatCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
+  final bool compact;
 
   const StatCard({
     super.key,
     required this.label,
     required this.value,
     required this.icon,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final symbol = Icon(icon, size: 20, color: theme.colorScheme.primary);
+    final caption = Text(label, style: theme.textTheme.bodySmall);
+    final metric = Text(value, style: theme.textTheme.titleMedium);
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: Theme.of(context).colorScheme.onSurface
-                  .withValues(alpha: 0.6),
+      decoration: AppLayout.card(context),
+      padding: const EdgeInsets.all(12),
+      child: compact
+          ? Row(
+              spacing: 12,
+              children: [
+                symbol,
+                Expanded(child: caption),
+                Flexible(child: metric),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                symbol,
+                AppLayout.labelGap,
+                FittedBox(fit: BoxFit.scaleDown, child: metric),
+                const SizedBox(height: 4),
+                caption,
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
