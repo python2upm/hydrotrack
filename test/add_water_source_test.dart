@@ -6,6 +6,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:hydrotrack/data/database/database_helper.dart';
 import 'package:hydrotrack/viewmodels/hydro_viewmodel.dart';
 import 'package:hydrotrack/widgets/add_water_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -16,6 +17,7 @@ void main() {
   });
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await DatabaseHelper.instance.resetDatabase(inMemory: true);
   });
 
@@ -64,15 +66,23 @@ void main() {
     });
   }
 
-  test('source is kept in the database through edit and Undo', () async {
+test('source is kept in the database through edit and Undo', () async {
     final viewModel = HydroViewModel();
     Future<String> reloadedSource() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       viewModel.signOut();
-      await viewModel.signIn(emailOrUsername: 'source-user');
+      await viewModel.signIn(
+        emailOrUsername: 'source-user',
+        password: 'password123',
+      );
       return viewModel.todayEntries.single.source;
     }
 
-    await viewModel.signIn(emailOrUsername: 'source-user');
+    await viewModel.register(
+      displayNameInput: 'Source User',
+      emailOrUsername: 'source-user',
+      password: 'password123',
+    );
     viewModel.addDrink(300, source: 'notification');
     expect(await reloadedSource(), 'notification');
 
