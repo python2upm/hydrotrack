@@ -8,6 +8,7 @@ import 'package:hydrotrack/models/drink_entry.dart';
 import 'package:hydrotrack/models/hydro_enums.dart';
 import 'package:hydrotrack/viewmodels/hydro_viewmodel.dart';
 import 'package:hydrotrack/widgets/daily_progress_hero.dart';
+import "package:shared_preferences/shared_preferences.dart";
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +19,7 @@ void main() {
   });
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await DatabaseHelper.instance.resetDatabase(inMemory: true);
   });
 
@@ -27,11 +29,19 @@ void main() {
 
   test('restores and saves the selected volume unit', () async {
     final viewModel = HydroViewModel();
-    await viewModel.signIn(emailOrUsername: 'oz-user');
+    await viewModel.register(
+      displayNameInput: 'Oz User',
+      emailOrUsername: 'oz-user',
+      password: 'password123',
+    );
 
     viewModel.setUnit(WaterUnit.oz);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     viewModel.signOut();
-    await viewModel.signIn(emailOrUsername: 'oz-user');
+    await viewModel.signIn(
+      emailOrUsername: 'oz-user',
+      password: 'password123',
+    );
 
     expect(viewModel.unit, WaterUnit.oz);
     expect(viewModel.formatVolume(500), '17 oz');

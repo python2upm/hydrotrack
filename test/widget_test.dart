@@ -7,18 +7,23 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-
 import 'package:hydrotrack/main.dart';
 import 'package:hydrotrack/viewmodels/hydro_viewmodel.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets('shows sign-in screen initially', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final vm = HydroViewModel();
+    await tester.runAsync(() => vm.restoreSession());
+
     await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => HydroViewModel(),
+      ChangeNotifierProvider.value(
+        value: vm,
         child: const HydroTrackApp(),
-      ),
+      )
     );
+    await tester.pump();
 
     expect(find.text('Welcome to HydroTrack'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);

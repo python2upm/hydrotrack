@@ -9,6 +9,7 @@ import 'package:hydrotrack/viewmodels/hydro_viewmodel.dart';
 import 'package:hydrotrack/widgets/undo_toast.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 TimeOfDay at(int hour, [int minute = 0]) =>
     TimeOfDay(hour: hour, minute: minute);
@@ -51,6 +52,7 @@ void main() {
   });
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     await DatabaseHelper.instance.resetDatabase(inMemory: true);
   });
 
@@ -59,7 +61,14 @@ void main() {
   Future<HydroViewModel> signedIn() async {
     final vm = HydroViewModel();
     addTearDown(vm.dispose);
-    await vm.signIn(emailOrUsername: 'river');
+    final err = await vm.signIn(emailOrUsername: 'river',password: 'password123',);
+    if (err != null) {
+      await vm.register(
+        displayNameInput: 'River',
+        emailOrUsername: 'river',
+        password: 'password123',
+      );
+    }
     return vm;
   }
 
@@ -76,7 +85,7 @@ void main() {
         whereArgs: [userId],
       );
 
-      await vm.signIn(emailOrUsername: 'river');
+      await vm.signIn(emailOrUsername: 'river', password: 'password123');
       expect(vm.remindersAvailable, isTrue);
       expect(vm.customTimes.single.time, at(9));
       expect(vm.intervalHours, 2);
@@ -111,7 +120,7 @@ void main() {
     expect(vm.customTimes, isEmpty);
     expect(vm.toastUndoCallback, isNotNull);
     vm.toastUndoCallback!();
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.signIn(emailOrUsername: 'river', password: 'password123');
     expect(vm.customTimes.single.time, at(9));
   });
 
@@ -121,7 +130,7 @@ void main() {
       final vm = await signedIn();
       await vm.addCustomReminder(at(10));
       vm.signOut();
-      final loading = vm.signIn(emailOrUsername: 'river');
+      final loading = vm.signIn(emailOrUsername: 'river', password: 'password123');
       vm.signOut();
       await loading;
       expect(vm.isAuthenticated, isFalse);
@@ -136,7 +145,7 @@ void main() {
       final vm = await signedIn();
       await vm.addCustomReminder(at(9));
       vm.signOut();
-      await vm.signIn(emailOrUsername: '@example.com');
+      await vm.signIn(emailOrUsername: '@example.com', password: 'password123');
       expect(vm.isAuthenticated, isFalse);
       expect(vm.customTimes, isEmpty);
     },
@@ -144,9 +153,10 @@ void main() {
 
   test('a pending save can finish after the view model is disposed', () async {
     final vm = HydroViewModel();
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.register(displayNameInput: 'River',emailOrUsername: 'river',password: 'password123',);
     final adding = vm.addCustomReminder(at(10));
     vm.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     await adding;
     final fresh = await signedIn();
     expect(fresh.customTimes.single.time, at(10));
@@ -240,7 +250,7 @@ void main() {
       expect(fresh.customTimes.first.enabled, isFalse);
       await fresh.deleteCustomReminderWithUndo(fresh.customTimes.first);
       await fresh.setReminderMode(ReminderMode.interval);
-      await vm.signIn(emailOrUsername: 'river');
+      await vm.signIn(emailOrUsername: 'river', password: 'password123');
       expect(vm.reminderMode, ReminderMode.interval);
       expect(vm.customTimes.single.time, at(1, 5));
     },
@@ -255,7 +265,7 @@ void main() {
     await vm.deleteCustomReminderWithUndo(original);
     vm.toastUndoCallback!();
     vm.signOut();
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.signIn(emailOrUsername: 'river', password: 'password123');
     expect(vm.customTimes.single.time, at(10));
     expect(vm.customTimes.single.enabled, isFalse);
   });
@@ -271,19 +281,23 @@ void main() {
     vm.signOut();
     expect(vm.customTimes, isEmpty);
     expect(vm.toastUndoCallback, isNull);
-    await vm.signIn(emailOrUsername: 'lake');
+    await vm.register(
+    displayNameInput: 'Lake',
+    emailOrUsername: 'lake',
+    password: 'password123',
+  );
     expect(vm.reminderMode, ReminderMode.interval);
     expect(vm.customTimes, isEmpty);
     undo();
     await vm.addCustomReminder(at(10));
     final other = vm.customTimes.single;
     vm.signOut();
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.signIn(emailOrUsername: 'river', password: 'password123');
     expect(vm.reminderMode, ReminderMode.customTimes);
     expect(vm.customTimes.single.time, at(10));
     await vm.deleteCustomReminderWithUndo(other);
     expect(vm.toastMessage, contains('Could not save'));
-    await vm.signIn(emailOrUsername: 'lake');
+    await vm.signIn(emailOrUsername: 'lake', password: 'password123');
     expect(vm.customTimes.single.id, other.id);
   });
 
@@ -302,7 +316,7 @@ void main() {
       await vm.setIntervalHours(hours);
       expect(vm.toastMessage, contains('1 to 4'));
     }
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.signIn(emailOrUsername: 'river', password: 'password123');
     expect(vm.intervalHours, 2);
     expect(vm.activeStart, at(7));
     expect(vm.activeEnd, at(23));
@@ -332,7 +346,7 @@ void main() {
     final db = await DatabaseHelper.instance.database;
     await vm.addCustomReminder(at(9));
     await db.execute('ALTER TABLE reminders RENAME TO unavailable');
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.signIn(emailOrUsername: 'river', password: 'password123');
     expect(vm.remindersAvailable, isFalse);
     expect(vm.customTimes, isEmpty);
     await db.execute('ALTER TABLE unavailable RENAME TO reminders');
@@ -391,7 +405,11 @@ void main() {
   ) async {
     final vm = _ClockViewModel();
     addTearDown(vm.dispose);
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.register(
+    displayNameInput: 'River',
+    emailOrUsername: 'river',
+    password: 'password123',
+  );
     vm.setTab(2);
     await tester.pumpWidget(
       ChangeNotifierProvider<HydroViewModel>.value(

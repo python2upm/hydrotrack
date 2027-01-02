@@ -6,6 +6,7 @@ import 'package:hydrotrack/screens/you_tab.dart';
 import 'package:hydrotrack/viewmodels/hydro_viewmodel.dart';
 import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,8 +15,11 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfiNoIsolate;
   });
-  setUp(() => DatabaseHelper.instance.resetDatabase(inMemory: true));
-  tearDown(DatabaseHelper.instance.close);
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await DatabaseHelper.instance.resetDatabase(inMemory: true);
+  });
 
   Future<HydroViewModel> openEditor(
     WidgetTester tester, {
@@ -23,7 +27,11 @@ void main() {
   }) async {
     final vm = HydroViewModel();
     addTearDown(vm.dispose);
-    await vm.signIn(emailOrUsername: 'river');
+    await vm.register(
+      displayNameInput: 'River',
+      emailOrUsername: 'river',
+      password: 'password123',
+    );
     vm.setUnit(unit);
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
@@ -87,7 +95,7 @@ void main() {
       expect(vm.todayTotalMl, 500);
       expect(vm.displayCompletionRatio, closeTo(500 / 2350, 0.0001));
       vm.signOut();
-      await vm.signIn(emailOrUsername: 'river');
+      await vm.signIn(emailOrUsername: 'river', password: 'password123');
       expect(vm.baseGoalMl, 2350);
     },
   );
@@ -162,7 +170,7 @@ void main() {
       await save(tester);
       expect(vm.baseGoalMl, (80.5 * HydroViewModel.mlPerOz).round());
       vm.signOut();
-      await vm.signIn(emailOrUsername: 'river');
+      await vm.signIn(emailOrUsername: 'river', password: 'password123');
       expect(vm.baseGoalMl, (80.5 * HydroViewModel.mlPerOz).round());
     },
   );

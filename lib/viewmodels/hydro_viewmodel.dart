@@ -9,7 +9,9 @@ import '../models/drink_entry.dart';
 import '../models/hydro_enums.dart';
 import '../models/intake_log.dart';
 import '../models/user.dart';
+import '../services/auth_service.dart';
 import 'reminder_schedule.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class InsightBucket {
   final String label;
@@ -38,6 +40,8 @@ class HydroViewModel extends ChangeNotifier {
   int currentTabIndex = 0; // 0: Today, 1: Insights, 2: Reminders, 3: You
 
   // Auth & Profile
+  static const _activeUserIdKey = 'active_user_id';
+  bool isRestoringSession = true;
   bool isAuthenticated = false;
   String displayName = 'Shawn';
   String username = 'shawnhee';
@@ -140,6 +144,7 @@ class HydroViewModel extends ChangeNotifier {
   int toastRevision = 0;
 
   // --- Database ---
+  final _auth = AuthService();
   final _users = UserRepository();
   final _goals = GoalSettingsRepository();
   final _logs = IntakeLogRepository();
@@ -176,62 +181,50 @@ class HydroViewModel extends ChangeNotifier {
     _rowIds[e.id] = await _logs.insertLog(_toLog(userId, e));
   });
 
-  Future<void> _loadFromDatabase(Object attempt) async {
-    await _pending;
-    if (_signInAttempt != attempt) return;
-    _rowIds.clear();
-    todayEntries.clear();
-    todayGoalReachedAt = null;
-    celebrationShownToday = false;
-    exerciseEnabled = false;
-    hotWeatherEnabled = false;
+  Future<void> _loadUserData(Object attempt, User user) async {
+  await _pending;
+  if (_signInAttempt != attempt) return;
 
-    var user = await _users.getUserByUsername(username);
-    if (_signInAttempt != attempt) return;
-    if (user == null) {
-      // Placeholder credentials until real authentication is built.
-      final id = await _users.createUser(
-        User(
-          username: username,
-          passwordHash: 'not-set',
-          salt: 'not-set',
-          displayName: displayName,
-          createdAt: DateTime.now().toIso8601String(),
-        ),
-      );
-      user = await _users.getUserById(id);
-    }
-    final userId = user!.id!;
-    final goal = await _goals.getByUserId(userId);
-    final logs = await _logs.getLogsByUserAndDate(
-      userId,
-      _dateKey(DateTime.now()),
+  _rowIds.clear();
+  todayEntries.clear();
+  todayGoalReachedAt = null;
+  celebrationShownToday = false;
+  exerciseEnabled = false;
+  hotWeatherEnabled = false;
+
+  final userId = user.id!;
+  final goal = await _goals.getByUserId(userId);
+  final logs = await _logs.getLogsByUserAndDate(
+    userId,
+    _dateKey(DateTime.now()),
+  );
+  if (_signInAttempt != attempt) return;
+
+  displayName = user.displayName ?? user.username;
+  unit = WaterUnit.values.byName(user.unit);
+  if (goal != null) baseGoalMl = goal.baseGoalMl;
+
+  var total = 0;
+  for (final log in logs) {
+    final at = DateTime.parse(log.loggedAt);
+    final entry = DrinkEntry(
+      id: 'db_${log.id}',
+      ml: log.volumeMl,
+      timestamp: at,
+      source: log.source,
     );
-    if (_signInAttempt != attempt) return;
-    displayName = user.displayName ?? displayName;
-    unit = WaterUnit.values.byName(user.unit);
-    if (goal != null) baseGoalMl = goal.baseGoalMl;
-    var total = 0;
-    for (final log in logs) {
-      final at = DateTime.parse(log.loggedAt);
-      final entry = DrinkEntry(
-        id: 'db_${log.id}',
-        ml: log.volumeMl,
-        timestamp: at,
-        source: log.source,
-      );
-      _rowIds[entry.id] = log.id!;
-      todayEntries.insert(0, entry); // newest first
-      total += log.volumeMl;
-      if (total >= effectiveGoalMl) {
-        todayGoalReachedAt ??= TimeOfDay.fromDateTime(at);
-      }
+    _rowIds[entry.id] = log.id!;
+    todayEntries.insert(0, entry); // newest first
+    total += log.volumeMl;
+    if (total >= effectiveGoalMl) {
+      todayGoalReachedAt ??= TimeOfDay.fromDateTime(at);
     }
-    celebrationShownToday = todayGoalReachedAt != null;
-    _userId = userId;
-    final schedule = await ReminderSchedule.load(userId);
-    if (_signInAttempt == attempt) _schedule = schedule;
   }
+  celebrationShownToday = todayGoalReachedAt != null;
+  _userId = userId;
+  final schedule = await ReminderSchedule.load(userId);
+  if (_signInAttempt == attempt) _schedule = schedule;
+}
 
   // --- View-Specific Data Arrangement (MVVM Presentation Getters) ---
 
@@ -784,26 +777,39 @@ class HydroViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateProfile({
+  Future<String?> updateProfile({
     required String newDisplayName,
     required String newUsername,
-  }) {
+  }) async {
     final trimmedName = newDisplayName.trim();
-    final trimmedUser = newUsername.trim().replaceAll('@', '');
-    if (trimmedName.isNotEmpty) displayName = trimmedName;
-    if (trimmedUser.isNotEmpty) username = trimmedUser.toLowerCase();
-    final name = displayName;
-    final handle = username;
-    _save((userId) async {
+    final trimmedUser = accountHandle(newUsername);
+    if (trimmedName.isEmpty || trimmedUser.isEmpty) {
+      showToast('Name and username cannot be empty');
+      return 'Name and username cannot be empty';
+    }
+
+    final userId = _userId;
+    if (userId == null) return 'Not signed in';
+
+    try {
       final old = await _users.getUserById(userId);
-      if (old == null) return;
+      if (old == null) return 'User not found';
+
+      if (trimmedUser != old.username.toLowerCase()) {
+        final existing = await _users.getUserByUsername(trimmedUser);
+        if (existing != null && existing.id != userId) {
+          showToast('That username is already taken');
+          return 'That username is already taken';
+        }
+      }
+
       await _users.updateUser(
         User(
           id: userId,
-          username: handle,
+          username: trimmedUser,
           passwordHash: old.passwordHash,
           salt: old.salt,
-          displayName: name,
+          displayName: trimmedName,
           unit: old.unit,
           theme: old.theme,
           tier: old.tier,
@@ -811,43 +817,157 @@ class HydroViewModel extends ChangeNotifier {
           createdAt: old.createdAt,
         ),
       );
-    });
-    showToast('Profile updated');
-    notifyListeners();
+
+      displayName = trimmedName;
+      username = trimmedUser;
+      showToast('Profile updated');
+      notifyListeners();
+      return null;
+    } catch (e) {
+      debugPrint('Profile update failed: $e');
+      showToast('Could not update profile');
+      return 'Could not update profile';
+    }
   }
 
-  static String accountHandle(String input) => input.split('@').first.trim();
+  static String accountHandle(String input) => input.trim().toLowerCase();
 
-  Future<void> signIn({
+  /// Checks saved preferences on startup and restores the previous user session.
+  Future<void> restoreSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedId = prefs.getInt(_activeUserIdKey);
+      if (savedId == null) return;
+
+      final user = await _users.getUserById(savedId);
+      if (user == null) {
+        await prefs.remove(_activeUserIdKey);
+        return;
+      }
+
+      final attempt = Object();
+      _signInAttempt = attempt;
+      username = user.username;
+      displayName = user.displayName ?? user.username;
+
+      await _loadUserData(attempt, user);
+      if (_signInAttempt != attempt) return;
+
+      _signInAttempt = null;
+      isAuthenticated = true;
+    } catch (e) {
+      debugPrint('Session restore failed: $e');
+    } finally {
+      isRestoringSession = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> signIn({
     required String emailOrUsername,
-    String? newDisplayName,
+    required String password,
   }) async {
     final cleanHandle = accountHandle(emailOrUsername);
-    if (cleanHandle.isEmpty || _signInAttempt != null) return;
+    if (_signInAttempt != null) return null;
+
     final attempt = Object();
     _signInAttempt = attempt;
-    _userId = null;
-    _schedule = null;
-    username = cleanHandle.toLowerCase();
-    if (newDisplayName != null && newDisplayName.trim().isNotEmpty) {
-      displayName = newDisplayName.trim();
-    } else {
-      displayName = cleanHandle[0].toUpperCase() + cleanHandle.substring(1);
-    }
-    var loaded = true;
+
+    User user;
     try {
-      await _loadFromDatabase(attempt);
+      user = await _auth.login(username: cleanHandle, password: password);
+    } on AuthException catch (e) {
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return e.message;
     } catch (e) {
-      debugPrint('Database load failed: $e');
-      loaded = false;
+      debugPrint('Sign in failed: $e');
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return 'Could not sign in. Please try again.';
     }
-    if (_signInAttempt != attempt) return;
-    _signInAttempt = null;
-    isAuthenticated = true;
-    currentTabIndex = 0;
-    showToast(
-      loaded ? 'Welcome back, $displayName!' : 'Could not load your saved data',
-    );
+
+    if (_signInAttempt != attempt) return null;
+
+    try {
+      _userId = null;
+      _schedule = null;
+      username = user.username;
+      displayName = user.displayName ?? user.username;
+
+      await _loadUserData(attempt, user);
+      if (_signInAttempt != attempt) return null;
+
+      _signInAttempt = null;
+      isAuthenticated = true;
+      currentTabIndex = 0;
+
+      final prefs = await SharedPreferences.getInstance();
+      if (user.id != null) {
+        await prefs.setInt(_activeUserIdKey, user.id!);
+      }
+
+      showToast('Welcome back, $displayName!');
+      return null;
+    } catch (e) {
+      debugPrint('Loading user failed: $e');
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return 'Signed in, but we could not load your data. Please try again.';
+    }
+  }
+
+  Future<String?> register({
+    required String displayNameInput,
+    required String emailOrUsername,
+    required String password,
+  }) async {
+    final cleanHandle = accountHandle(emailOrUsername);
+    if (_signInAttempt != null) return null;
+
+    final attempt = Object();
+    _signInAttempt = attempt;
+
+    User user;
+    try {
+      user = await _auth.register(
+        displayName: displayNameInput,
+        username: cleanHandle,
+        password: password,
+      );
+    } on AuthException catch (e) {
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return e.message;
+    } catch (e) {
+      debugPrint('Registration failed: $e');
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return 'Could not create account. Please try again.';
+    }
+
+    if (_signInAttempt != attempt) return null;
+
+    try {
+      _userId = null;
+      _schedule = null;
+      username = user.username;
+      displayName = user.displayName ?? user.username;
+
+      await _loadUserData(attempt, user);
+      if (_signInAttempt != attempt) return null;
+
+      _signInAttempt = null;
+      isAuthenticated = true;
+      currentTabIndex = 0;
+
+      final prefs = await SharedPreferences.getInstance();
+      if (user.id != null) {
+        await prefs.setInt(_activeUserIdKey, user.id!);
+      }
+
+      showToast('Welcome to HydroTrack, $displayName!');
+      return null;
+    } catch (e) {
+      debugPrint('Loading new user failed: $e');
+      if (_signInAttempt == attempt) _signInAttempt = null;
+      return 'Account created, but we could not load your data. Please sign in.';
+    }
   }
 
   void _detachUser() {
@@ -855,10 +975,19 @@ class HydroViewModel extends ChangeNotifier {
     isAuthenticated = false;
     _userId = null;
     _schedule = null;
+    _rowIds.clear();
+    todayEntries.clear();
+    todayGoalReachedAt = null;
+    celebrationShownToday = false;
+    exerciseEnabled = false;
+    hotWeatherEnabled = false;
   }
 
   void signOut() {
     _detachUser();
+    SharedPreferences.getInstance().then(
+      (prefs) => prefs.remove(_activeUserIdKey),
+    );
     clearToast();
   }
 

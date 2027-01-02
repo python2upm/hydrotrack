@@ -10,6 +10,7 @@ import 'screens/app_shell.dart';
 import 'screens/auth_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   // The browser needs its own SQLite engine.
   if (kIsWeb) databaseFactory = databaseFactoryFfiWeb;
   runApp(
@@ -32,7 +33,13 @@ class HydroTrackApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: state.themeMode,
-      home: state.isAuthenticated ? const AppShell() : const AuthScreen(),
+      home: state.isRestoringSession
+          ? const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          )
+          : state.isAuthenticated
+            ? const AppShell()
+            : const AuthScreen(),
     );
   }
 }
